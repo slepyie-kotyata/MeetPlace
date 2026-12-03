@@ -18,9 +18,8 @@ Rectangle {
         height: 30
         width: 30
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.centerIn: parent
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             id: _vector_ShapePath0

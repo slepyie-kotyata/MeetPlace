@@ -6,14 +6,46 @@ Rectangle {
     id: homeAppWindow
 
     property bool isDarkMode: false
+    property bool isMeetingOpen: false
 
     anchors.fill: parent
 
     clip: true
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+    signal createMeetingRequested()
 
     color: currentTokens.colors.backgroundColor
 
+    Loader {
+        id: screenLoader
+
+        anchors.fill: parent
+
+        active: homeAppWindow.isMeetingOpen
+        source: active ? "VideoCallScreen.qml" : ""
+
+        onLoaded: {
+            if (item)
+                item.isDarkMode = homeAppWindow.isDarkMode
+        }
+
+        z: 10
+    }
+    Connections {
+        target: homeAppWindow
+
+        function onIsDarkModeChanged() {
+            if (screenLoader.item)
+                screenLoader.item.isDarkMode = homeAppWindow.isDarkMode
+        }
+    }
+    Connections {
+        target: screenLoader.item
+
+        function onLeaveMeetingRequested() {
+            homeAppWindow.isMeetingOpen = false
+        }
+    }
     Rectangle {
         id: authCard
 
@@ -22,6 +54,8 @@ Rectangle {
         anchors.centerIn: parent
         color: currentTokens.colors.panelColor
         radius: 12
+
+        visible: !homeAppWindow.isMeetingOpen
 
         Text {
             id: titleText
@@ -62,6 +96,10 @@ Rectangle {
             mainButton_LightColor: currentTokens.colors.primaryColor
             labelColor: currentTokens.colors.textColor
             status_1: MainButton_Light.Status.Status_Default
+
+            onClicked: {
+                homeAppWindow.isMeetingOpen = true
+            }
         }
         MainButton_Light {
             id: mainButton_Light_1
@@ -72,7 +110,7 @@ Rectangle {
 
             height: 41
             width: 320
-            labelText: "Найти встречу"
+            labelText: "Присоединиться"
             font.weight: Font.Normal
             labelX: 16
             labelY: 12.50
@@ -108,6 +146,8 @@ Rectangle {
 
         clip: true
         color: currentTokens.colors.panelColor
+
+        visible: !homeAppWindow.isMeetingOpen
 
         ThemeSwitch {
             id: themeSwitch

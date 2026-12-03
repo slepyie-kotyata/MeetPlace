@@ -38,7 +38,7 @@ T.Button {
         Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: "#000000"
+                    color: currentTokens.colors.panelColor
                     opacity: buttonRoot.status_1 === MainButton_Light.Status.Status_Pressed ? 0.1 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 100 } }
                 }
@@ -54,21 +54,22 @@ T.Button {
         Text {
             id: label
 
-            x: 20
-            y: 11.50
+            anchors.fill: parent
 
             height: 17
-            width: buttonRoot.width - (x * 2)
 
             color: labelColor
             font.family: "Inter"
             font.pixelSize: 14
 
-            horizontalAlignment: Text.AlignLeft
-            text: buttonRoot.labelText
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
+            text: buttonRoot.labelText
             wrapMode: Text.NoWrap
-            Behavior on color { ColorAnimation { duration: 200 } }
+
+            Behavior on color {
+                ColorAnimation { duration: 200 }
+            }
         }
     }
     states: [
@@ -105,7 +106,7 @@ T.Button {
                 PropertyChanges {
                     target: mainButton_Light
                     border.width: 0
-                    color: "#e3e3e3"
+                    color: currentTokens.colors.borderColor
                 }
             }
         ]

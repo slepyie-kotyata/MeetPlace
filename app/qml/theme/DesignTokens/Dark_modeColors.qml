@@ -9,4 +9,5 @@ QtObject {
     property color primaryColor
     property color subtextColor
     property color textColor
+    property color greenColor
 }

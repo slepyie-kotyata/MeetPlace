@@ -2,7 +2,6 @@
 import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
-import MeetPlace
 
 T.Button {
     id: controlsButton
@@ -54,7 +53,7 @@ T.Button {
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: "#000000"
+            color: currentTokens.colors.panelColor
             opacity: controlsButton.currentStatus
                      === ControlsButton.Status.Status_Pressed ? 0.1 : 0.0
 
@@ -141,8 +140,8 @@ T.Button {
             PropertyChanges {
                 target: controlBackground
                 border.width: 0
-                border.color: "#e3e3e3"
-                color: "#e3e3e3"
+                border.color: currentTokens.colors.borderColor
+                color: currentTokens.colors.borderColor
             }
         }
     ]

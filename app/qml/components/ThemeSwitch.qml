@@ -49,7 +49,7 @@ T.Switch {
             fillMode: Image.PreserveAspectFit
 
             rotation: 0
-            source: "../../assets/indicator.png"
+            source: "../../assets/indicator.svg"
         }
     }
 

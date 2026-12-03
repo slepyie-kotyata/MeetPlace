@@ -6,10 +6,10 @@ import QtQuick.VirtualKeyboard
 
 ApplicationWindow {
     id: window
-    width: 640
-    height: 480
-    minimumWidth: 200
-    minimumHeight: 250
+    width: 800
+    height: 600
+    minimumWidth: 640
+    minimumHeight: 480
     visible: true
     title: qsTr("MeetPlace")
     property bool lightMode: Application.styleHints.colorScheme === Qt.Light
@@ -21,7 +21,7 @@ ApplicationWindow {
     Loader {
             id: screenLoader
             anchors.fill: parent
-            source: "screens/MainAppWindow.qml"
+            source: "screens/AuthAppWindow.qml"
 
             onItemChanged: {
                 if (item) {

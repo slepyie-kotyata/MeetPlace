@@ -18,15 +18,13 @@ Rectangle {
         height: 30
         width: 30
 
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.centerIn: parent
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             id: _vector_ShapePath0
 
-            fillColor: "#00000000"
+            fillColor: currentTokens.colors.panelColor
             fillRule: ShapePath.WindingFill
             strokeColor: frame_4.iconColor
             strokeWidth: 1

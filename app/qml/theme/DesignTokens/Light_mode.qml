@@ -18,6 +18,7 @@ QtObject {
             primaryColor: "#fdb892"
             subtextColor: "#71717a"
             textColor: "#1a1a1e"
+            greenColor: "#34c759"
         }
     }
 }
