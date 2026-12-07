@@ -1,6 +1,7 @@
 import QtQuick
+import QtQuick.Shapes
+import "../theme/DesignTokens" as Tokens
 
-// Keywords: dropdown
 Rectangle {
     id: select_Field
 
@@ -112,16 +113,37 @@ Rectangle {
             verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap
         }
-        Chevron_down {
-            id: chevron_down
+        Item {
+                    id: chevron_down
 
-            anchors.left: parent.left
-            anchors.leftMargin: 92
-            anchors.top: parent.top
-            anchors.topMargin: 12
+                    width: 16
+                    height: 16
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
 
-            clip: true
-        }
+                    property alias icon_ShapePath0StrokeColor: chevronPath.strokeColor
+
+                    Shape {
+                        anchors.fill: parent
+                        antialiasing: true
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            id: chevronPath
+
+                            fillColor: "transparent"
+                            strokeColor: "#1a1a1e"
+                            strokeWidth: 1.6
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+
+                            PathSvg {
+                                path: "M 4 6 L 8 10 L 12 6"
+                            }
+                        }
+                    }
+                }
         Image {
             id: options
 

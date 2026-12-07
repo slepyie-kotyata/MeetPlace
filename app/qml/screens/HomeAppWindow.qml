@@ -13,6 +13,7 @@ Rectangle {
     clip: true
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     signal createMeetingRequested()
+    signal openSettingsRequested(string initialTab)
 
     color: currentTokens.colors.backgroundColor
 
@@ -149,29 +150,10 @@ Rectangle {
 
         visible: !homeAppWindow.isMeetingOpen
 
-        ThemeSwitch {
-            id: themeSwitch
-
-            x: 23
-            y: 24
-
-            height: 24
-            width: 48
-
-            checked: homeAppWindow.isDarkMode
-
-            MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                                    homeAppWindow.isDarkMode = !homeAppWindow.isDarkMode
-                        }
-            }
-        }
         ControlsButton {
             id: controlsButton
             x: 27
-            y: 68
+            y: 24
 
             width: 40
             height: 40
@@ -179,12 +161,13 @@ Rectangle {
             isDarkMode: homeAppWindow.isDarkMode
             buttonColor: homeAppWindow.currentTokens.colors.primaryColor
             iconType: "settings"
+            onClicked: homeAppWindow.openSettingsRequested("sound")
         }
 
         ControlsButton {
             id: controlsButton_1
             x: 27
-            y: 128
+            y: 84
 
             width: 40
             height: 40
@@ -192,6 +175,7 @@ Rectangle {
             isDarkMode: homeAppWindow.isDarkMode
             buttonColor: homeAppWindow.currentTokens.colors.primaryColor
             iconType: "profile"
+            onClicked: homeAppWindow.openSettingsRequested("profile")
         }
     }
 

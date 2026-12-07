@@ -1,6 +1,6 @@
 import QtQuick.Templates as T
 import QtQuick
-import DesignTokens as Tokens
+import "../theme/DesignTokens" as Tokens
 
 // F2Qt: QtQuick.Template.Slider
 T.Slider {

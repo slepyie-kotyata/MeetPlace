@@ -1,5 +1,6 @@
 import QtQuick
-import DesignTokens as Tokens
+import "../theme/DesignTokens" as Tokens
+
 
 Rectangle {
     id: cameraPreview

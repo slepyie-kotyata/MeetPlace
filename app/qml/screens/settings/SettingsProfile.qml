@@ -1,18 +1,35 @@
 import QtQuick
-import "../components"
-import "../theme/DesignTokens" as Tokens
+import "../../components"
+import "../../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: settingsProfile
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+
+    signal tabSelected(string tab)
+
     height: 700
     width: 900
 
-    border.color: Tokens.Light_mode.colors.borderColor
+    border.color: settingsProfile.currentTokens.colors.borderColor
     border.width: 1
     clip: true
-    color: Tokens.Light_mode.colors.panelColor
+    color: settingsProfile.currentTokens.colors.panelColor
     radius: 12
+
+    LeftNav {
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsProfile.isDarkMode
+        currentTab: "profile"
+        onTabSelected: function(tab) {
+            settingsProfile.tabSelected(tab)
+        }
+    }
 
     ThemeSwitch {
         id: themeSwitch
@@ -23,10 +40,16 @@ Rectangle {
         height: 24
         width: 48
 
-        checked: false
+        checked: settingsProfile.isDarkMode
         enabled: true
         indicatorY: 3
+        onCheckedChanged: {
+            if (settingsProfile.isDarkMode !== checked) {
+                settingsProfile.isDarkMode = checked
+            }
+        }
     }
+
     Edit_3 {
         id: edit_2
 
@@ -37,6 +60,7 @@ Rectangle {
 
         clip: true
     }
+
     MainButton_Light {
         id: mainButton_Exit
 
@@ -45,10 +69,13 @@ Rectangle {
 
         width: 177
 
+        labelText: qsTr("Выйти из аккаунта")
+        labelColor: settingsProfile.currentTokens.colors.textColor
         labelWidth: 129
     }
+
     ControlsTextField {
-        id: nameTextField
+        id: phoneTextField
 
         x: 277
         y: 160.98
@@ -59,13 +86,14 @@ Rectangle {
         controlBackgroundBorderWidth: 1.22
         controlBackgroundRadius: 14.63
         enabled: true
-        placeholder: "Телефон пользователя"
+        placeholder: qsTr("Телефон пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 165
         textFontNodeX: 9.75
         textFontNodeY: 10.25
     }
+
     ControlsTextField {
         id: emailTextField
 
@@ -78,15 +106,16 @@ Rectangle {
         controlBackgroundBorderWidth: 1.22
         controlBackgroundRadius: 14.63
         enabled: true
-        placeholder: "Почта пользователя"
+        placeholder: qsTr("Почта пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 147
         textFontNodeX: 9.75
         textFontNodeY: 10.25
     }
+
     ControlsTextField {
-        id: phoneTextField
+        id: nameTextField
 
         x: 277
         y: 61
@@ -97,13 +126,14 @@ Rectangle {
         controlBackgroundBorderWidth: 1.22
         controlBackgroundRadius: 14.63
         enabled: true
-        placeholder: "Имя пользователя"
+        placeholder: qsTr("Имя пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 134
         textFontNodeX: 9.75
         textFontNodeY: 10.25
     }
+
     Rectangle {
         id: setHeader
 
@@ -126,7 +156,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
 
-            color: Tokens.Light_mode.colors.textColor
+            color: settingsProfile.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 24
             font.weight: Font.Normal

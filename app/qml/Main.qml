@@ -18,35 +18,58 @@ ApplicationWindow {
     property color reallyLight: "#e7e7e7"
     property color light: "#e0e0e0"
     property bool isDarkMode: false
+
+    function openSettingsTab(tab) {
+        if (tab === "profile") {
+            screenLoader.source = "screens/settings/SettingsProfile.qml"
+        } else if (tab === "camera") {
+            screenLoader.source = "screens/settings/SettingsCamera.qml"
+        } else {
+            screenLoader.source = "screens/settings/SettingsSound.qml"
+        }
+    }
+
     Loader {
-            id: screenLoader
-            anchors.fill: parent
-            source: "screens/AuthAppWindow.qml"
+        id: screenLoader
+        anchors.fill: parent
+        source: "screens/AuthAppWindow.qml"
 
-            onItemChanged: {
-                if (item) {
-                    if (item.hasOwnProperty("isDarkMode")) {
-                        item.isDarkMode = window.isDarkMode
+        onItemChanged: {
+            if (item) {
+                if (item.hasOwnProperty("isDarkMode")) {
+                    item.isDarkMode = window.isDarkMode
 
-                        item.isDarkModeChanged.connect(function() {
-                            window.isDarkMode = item.isDarkMode
-                        })
-                    }
+                    item.isDarkModeChanged.connect(function() {
+                        window.isDarkMode = item.isDarkMode
+                    })
+                }
 
-                    if (item && item.loginRequested) {
-                        item.loginRequested.connect(function() {
-                            screenLoader.source = "screens/HomeAppWindow.qml"
-                        })
-                    }
+                if (item.loginRequested) {
+                    item.loginRequested.connect(function() {
+                        screenLoader.source = "screens/HomeAppWindow.qml"
+                    })
+                }
+
+                if (item.openSettingsRequested) {
+                    item.openSettingsRequested.connect(function(tab) {
+                        window.openSettingsTab(tab)
+                    })
+                }
+
+                if (item.tabSelected) {
+                    item.tabSelected.connect(function(tab) {
+                        window.openSettingsTab(tab)
+                    })
                 }
             }
         }
+    }
 
     onIsDarkModeChanged: {
-            if (screenLoader.item && screenLoader.item.hasOwnProperty("isDarkMode")) {
-                screenLoader.item.isDarkMode = window.isDarkMode
-            }
+        if (screenLoader.item && screenLoader.item.hasOwnProperty("isDarkMode")) {
+            screenLoader.item.isDarkMode = window.isDarkMode
         }
+    }
 
     InputPanel {
         id: inputPanel

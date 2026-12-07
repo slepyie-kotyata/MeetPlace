@@ -147,6 +147,7 @@ Rectangle {
     }
 
     signal leaveMeetingRequested()
+    signal openSettingsRequested(string initialTab)
 
     Rectangle {
         id: videoGrid
@@ -433,6 +434,7 @@ Rectangle {
 
             enabled: true
             isDarkMode: videoCallScreen.isDarkMode
+            onClicked: videoCallScreen.openSettingsRequested("sound")
         }
     }
 }

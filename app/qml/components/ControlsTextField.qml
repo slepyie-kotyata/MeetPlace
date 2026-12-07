@@ -4,10 +4,15 @@ import "../theme/DesignTokens" as Tokens
 import QtQml
 
 T.TextField {
-    enum Status { Status_Default, Status_Hovered, Status_ActiveFocus, Status_Disabled}
+    enum Status { Status_Default, Status_Hovered, Status_ActiveFocus, Status_Disabled }
 
     id: textFieldRoot
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+
+    property alias controlBackgroundBorderWidth: controlsTextField.border.width
+    property alias controlBackgroundRadius: controlsTextField.radius
     property alias controlsTextFieldBorderColor: controlsTextField.border.color
     property alias controlsTextFieldHeight: controlsTextField.height
     property alias controlsTextFieldPlaceholder: textFieldRoot.placeholder
@@ -15,24 +20,27 @@ T.TextField {
     property alias textFontNodeFontPixelSize: textFontNode.font.pixelSize
     property alias textFontNodeHeight: textFontNode.height
     property alias textFontNodeWidth: textFontNode.width
+    property alias textFontNodeX: textFontNode.x
     property alias textFontNodeY: textFontNode.y
     property alias textFontNodeColor: textFontNode.color
 
     property string placeholder: "User Input"
+    placeholderText: placeholder
     property int status_1: ControlsTextField.Status.Status_Default
 
     height: 32
     width: 180
 
-    color: textFontNode.color
+    color: textFieldRoot.currentTokens.colors.textColor
     font: textFontNode.font
     leftPadding: textFontNode.x
+    rightPadding: 12
     topPadding: textFontNode.y
 
     background: Rectangle {
         id: controlsTextField
 
-        border.color: "#e4e4e7"
+        border.color: textFieldRoot.currentTokens.colors.borderColor
         border.width: 1
         color: "transparent"
         radius: 12
@@ -46,7 +54,7 @@ T.TextField {
             height: 15
             width: 60
 
-            color: Tokens.Light_mode.colors.subtextColor
+            color: textFieldRoot.currentTokens.colors.subtextColor
             font.family: "Inter"
             font.pixelSize: 12
             font.weight: Font.Normal
@@ -63,16 +71,13 @@ T.TextField {
             when: textFieldRoot.status_1 === ControlsTextField.Status.Status_Default
 
             PropertyChanges {
-                border.color: "#e4e4e7"
                 target: controlsTextField
-            }
-            PropertyChanges {
+                border.color: textFieldRoot.currentTokens.colors.borderColor
                 color: "transparent"
-                target: controlsTextField
             }
             PropertyChanges {
-                color: Tokens.Light_mode.colors.subtextColor
                 target: textFontNode
+                color: textFieldRoot.currentTokens.colors.subtextColor
             }
         },
         State {
@@ -80,16 +85,13 @@ T.TextField {
             when: textFieldRoot.status_1 === ControlsTextField.Status.Status_Hovered
 
             PropertyChanges {
-                border.color: "#595959"
                 target: controlsTextField
-            }
-            PropertyChanges {
+                border.color: textFieldRoot.currentTokens.colors.subtextColor
                 color: "transparent"
-                target: controlsTextField
             }
             PropertyChanges {
-                color: Tokens.Light_mode.colors.subtextColor
                 target: textFontNode
+                color: textFieldRoot.currentTokens.colors.subtextColor
             }
         },
         State {
@@ -97,16 +99,13 @@ T.TextField {
             when: textFieldRoot.status_1 === ControlsTextField.Status.Status_ActiveFocus
 
             PropertyChanges {
-                border.color: "#e3e3e3"
                 target: controlsTextField
-            }
-            PropertyChanges {
+                border.color: textFieldRoot.currentTokens.colors.primaryColor
                 color: "transparent"
-                target: controlsTextField
             }
             PropertyChanges {
-                color: Tokens.Light_mode.colors.subtextColor
                 target: textFontNode
+                color: textFieldRoot.currentTokens.colors.subtextColor
             }
         },
         State {
@@ -114,23 +113,20 @@ T.TextField {
             when: textFieldRoot.status_1 === ControlsTextField.Status.Status_Disabled
 
             PropertyChanges {
-                border.color: "#3f3f3f"
                 target: controlsTextField
+                border.color: textFieldRoot.currentTokens.colors.borderColor
+                color: textFieldRoot.currentTokens.colors.backgroundColor
             }
             PropertyChanges {
-                color: "#b4b3b3"
-                target: controlsTextField
-            }
-            PropertyChanges {
-                color: "#595959"
                 target: textFontNode
+                color: textFieldRoot.currentTokens.colors.subtextColor
             }
         }
     ]
 
     Binding {
-        property: "status_1"
         target: textFieldRoot
+        property: "status_1"
         value: !textFieldRoot.enabled ? ControlsTextField.Status.Status_Disabled
             : textFieldRoot.activeFocus ? ControlsTextField.Status.Status_ActiveFocus
             : textFieldRoot.hovered ? ControlsTextField.Status.Status_Hovered

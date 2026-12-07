@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../theme/DesignTokens" as Tokens
 
 // Keywords: pencil, change
 Rectangle {

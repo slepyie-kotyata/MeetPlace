@@ -1,18 +1,35 @@
 import QtQuick
-import "../components"
-import "../theme/DesignTokens" as Tokens
+import "../../components"
+import "../../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: settingsSound
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+
+    signal tabSelected(string tab)
+
     height: 700
     width: 900
 
-    border.color: Tokens.Light_mode.colors.borderColor
+    border.color: settingsSound.currentTokens.colors.borderColor
     border.width: 1
     clip: true
-    color: Tokens.Light_mode.colors.panelColor
+    color: settingsSound.currentTokens.colors.panelColor
     radius: 12
+
+    LeftNav {
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsSound.isDarkMode
+        currentTab: "sound"
+        onTabSelected: function(tab) {
+            settingsSound.tabSelected(tab)
+        }
+    }
 
     ControlsSlider {
         id: outputDeviceVolumeSlider
@@ -32,6 +49,7 @@ Rectangle {
         handleRadius: 12.42
         handleWidth: 24.84
     }
+
     Select_Field {
         id: outputDeviceSelector
 
@@ -43,24 +61,25 @@ Rectangle {
         anchors.topMargin: 275
 
         _currentState: Select_Field.State_1.State_1_Default
-        chevron_downIcon_ShapePath0StrokeColor: Tokens.Light_mode.colors.textColor
+        chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
         currentValue_Type: Select_Field.Value_Type.Value_Type_Default
         description: "Description"
         error: "Error"
         has_Description: false
-        has_Error: true
+        has_Error: false
         has_Label: true
-        label: "Динамик"
-        labelColor: Tokens.Light_mode.colors.textColor
+        label: qsTr("Динамик")
+        labelColor: settingsSound.currentTokens.colors.textColor
         labelWidth: 266
         open: false
-        selectBorderColor: Tokens.Light_mode.colors.subtextColor
-        selectColor: Tokens.Light_mode.colors.backgroundColor
+        selectBorderColor: settingsSound.currentTokens.colors.subtextColor
+        selectColor: settingsSound.currentTokens.colors.backgroundColor
         selectWidth: 265
-        value: "Выберите динамик"
-        valueColor: Tokens.Light_mode.colors.textColor
+        value: qsTr("Выберите динамик")
+        valueColor: settingsSound.currentTokens.colors.textColor
         valueWidth: 214
     }
+
     MicrophoneTestButton {
         id: microphoneTestButton
 
@@ -72,6 +91,7 @@ Rectangle {
         clip: true
         currentProperty_1: MicrophoneTestButton.Property_1.Property_1_Active
     }
+
     ControlsSlider {
         id: microphoneVolumeSlider
 
@@ -90,6 +110,7 @@ Rectangle {
         handleRadius: 12.42
         handleWidth: 24.84
     }
+
     Select_Field {
         id: inputDeviceSelector
 
@@ -101,24 +122,25 @@ Rectangle {
         anchors.topMargin: 60
 
         _currentState: Select_Field.State_1.State_1_Default
-        chevron_downIcon_ShapePath0StrokeColor: Tokens.Light_mode.colors.textColor
+        chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
         currentValue_Type: Select_Field.Value_Type.Value_Type_Default
         description: "Description"
         error: "Error"
         has_Description: false
-        has_Error: true
+        has_Error: false
         has_Label: true
-        label: "Микрофон"
-        labelColor: Tokens.Light_mode.colors.textColor
+        label: qsTr("Микрофон")
+        labelColor: settingsSound.currentTokens.colors.textColor
         labelWidth: 266
         open: false
-        selectBorderColor: Tokens.Light_mode.colors.subtextColor
-        selectColor: Tokens.Light_mode.colors.backgroundColor
+        selectBorderColor: settingsSound.currentTokens.colors.subtextColor
+        selectColor: settingsSound.currentTokens.colors.backgroundColor
         selectWidth: 265
-        value: "Выберите микрофон"
-        valueColor: Tokens.Light_mode.colors.textColor
+        value: qsTr("Выберите микрофон")
+        valueColor: settingsSound.currentTokens.colors.textColor
         valueWidth: 214
     }
+
     ThemeSwitch {
         id: themeSwitch
 
@@ -128,10 +150,16 @@ Rectangle {
         height: 24
         width: 48
 
-        checked: false
+        checked: settingsSound.isDarkMode
         enabled: true
         indicatorY: 3
+        onCheckedChanged: {
+            if (settingsSound.isDarkMode !== checked) {
+                settingsSound.isDarkMode = checked
+            }
+        }
     }
+
     Rectangle {
         id: setHeader
 
@@ -154,7 +182,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
 
-            color: Tokens.Light_mode.colors.textColor
+            color: settingsSound.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 24
             font.weight: Font.Normal

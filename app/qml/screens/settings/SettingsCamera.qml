@@ -1,18 +1,35 @@
 import QtQuick
-import "../components"
-import "../theme/DesignTokens" as Tokens
+import "../../components"
+import "../../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: settingsCamera
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+
+    signal tabSelected(string tab)
+
     height: 700
     width: 900
 
-    border.color: Tokens.Light_mode.colors.borderColor
+    border.color: settingsCamera.currentTokens.colors.borderColor
     border.width: 1
     clip: true
-    color: Tokens.Light_mode.colors.panelColor
+    color: settingsCamera.currentTokens.colors.panelColor
     radius: 12
+
+    LeftNav {
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsCamera.isDarkMode
+        currentTab: "camera"
+        onTabSelected: function(tab) {
+            settingsCamera.tabSelected(tab)
+        }
+    }
 
     ThemeSwitch {
         id: themeSwitch
@@ -23,10 +40,16 @@ Rectangle {
         height: 24
         width: 48
 
-        checked: false
+        checked: settingsCamera.isDarkMode
         enabled: true
         indicatorY: 3
+        onCheckedChanged: {
+            if (settingsCamera.isDarkMode !== checked) {
+                settingsCamera.isDarkMode = checked
+            }
+        }
     }
+
     CameraPreview {
         id: cameraPreview
 
@@ -38,6 +61,7 @@ Rectangle {
         clip: true
         currentProperty_1: CameraPreview.Property_1.Property_1_Default
     }
+
     Select_Field {
         id: cameraDeviceSelector
 
@@ -49,24 +73,25 @@ Rectangle {
         anchors.topMargin: 62
 
         _currentState: Select_Field.State_1.State_1_Default
-        chevron_downIcon_ShapePath0StrokeColor: Tokens.Light_mode.colors.textColor
+        chevron_downIcon_ShapePath0StrokeColor: settingsCamera.currentTokens.colors.textColor
         currentValue_Type: Select_Field.Value_Type.Value_Type_Default
         description: "Description"
         error: "Error"
         has_Description: false
-        has_Error: true
+        has_Error: false
         has_Label: true
-        label: "Устройство камеры"
-        labelColor: Tokens.Light_mode.colors.textColor
+        label: qsTr("Устройство камеры")
+        labelColor: settingsCamera.currentTokens.colors.textColor
         labelWidth: 266
         open: false
-        selectBorderColor: Tokens.Light_mode.colors.subtextColor
-        selectColor: Tokens.Light_mode.colors.backgroundColor
+        selectBorderColor: settingsCamera.currentTokens.colors.subtextColor
+        selectColor: settingsCamera.currentTokens.colors.backgroundColor
         selectWidth: 265
-        value: "Выберите камеру"
-        valueColor: Tokens.Light_mode.colors.textColor
+        value: qsTr("Выберите камеру")
+        valueColor: settingsCamera.currentTokens.colors.textColor
         valueWidth: 214
     }
+
     Text {
         id: element
 
@@ -78,7 +103,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.topMargin: 148
 
-        color: Tokens.Light_mode.colors.textColor
+        color: settingsCamera.currentTokens.colors.textColor
         font.family: "Inter"
         font.pixelSize: 16
         font.weight: Font.Normal
@@ -90,6 +115,7 @@ Rectangle {
         verticalAlignment: Text.AlignTop
         wrapMode: Text.Wrap
     }
+
     Rectangle {
         id: setHeader
 
@@ -112,7 +138,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
 
-            color: Tokens.Light_mode.colors.textColor
+            color: settingsCamera.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 24
             font.weight: Font.Normal
