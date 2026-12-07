@@ -15,6 +15,9 @@ qt_add_qml_module(appMeetPlace
         qml/screens/AuthAppWindow.qml
         qml/screens/HomeAppWindow.qml
         qml/screens/VideoCallScreen.qml
+        qml/screens/settings/SettingsCamera.qml
+        qml/screens/settings/SettingsProfile.qml
+        qml/screens/settings/SettingsSound.qml
         qml/components/ControlsTextField.qml
         qml/components/MainButton_Light.qml
         qml/components/ThemeSwitch.qml
@@ -36,6 +39,13 @@ qt_add_qml_module(appMeetPlace
         qml/components/VideoIcon.qml
         qml/components/Video_off.qml
         qml/components/ParticipantCard.qml
+        qml/components/ControlsSlider.qml
+        qml/components/LeftNav.qml
+        qml/components/Select_Field.qml
+        qml/components/CameraPreview.qml
+        qml/components/Edit_2.qml
+        qml/components/Edit_3.qml
+        qml/components/MicrophoneTestButton.qml
         qml/theme/DesignTokens/Dark_mode.qml
         qml/theme/DesignTokens/Dark_modeColors.qml
         qml/theme/DesignTokens/Dark_modeTheme.qml
