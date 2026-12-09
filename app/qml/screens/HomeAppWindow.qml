@@ -41,12 +41,16 @@ Rectangle {
         }
     }
     Connections {
-        target: screenLoader.item
+            target: screenLoader.item
 
-        function onLeaveMeetingRequested() {
-            homeAppWindow.isMeetingOpen = false
+            function onLeaveMeetingRequested() {
+                homeAppWindow.isMeetingOpen = false
+            }
+
+            function onOpenSettingsRequested(initialTab) {
+                homeAppWindow.openSettingsRequested(initialTab)
+            }
         }
-    }
     Rectangle {
         id: authCard
 

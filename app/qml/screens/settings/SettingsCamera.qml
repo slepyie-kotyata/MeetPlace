@@ -9,6 +9,7 @@ Rectangle {
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal tabSelected(string tab)
+    signal backRequested()
 
     height: 700
     width: 900
@@ -20,16 +21,17 @@ Rectangle {
     radius: 12
 
     LeftNav {
-        id: leftNav
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        isDarkMode: settingsCamera.isDarkMode
-        currentTab: "camera"
-        onTabSelected: function(tab) {
-            settingsCamera.tabSelected(tab)
+            id: leftNav
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            isDarkMode: settingsCamera.isDarkMode
+            currentTab: "camera"
+            onTabSelected: function(tab) {
+                settingsCamera.tabSelected(tab)
+            }
+            onBackRequested: settingsCamera.backRequested()
         }
-    }
 
     ThemeSwitch {
             id: themeSwitch

@@ -10,6 +10,7 @@ Rectangle {
 
     signal tabSelected(string tab)
     signal logoutRequested()
+    signal backRequested()
 
     height: 700
     width: 900
@@ -21,16 +22,17 @@ Rectangle {
     radius: 12
 
     LeftNav {
-        id: leftNav
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        isDarkMode: settingsProfile.isDarkMode
-        currentTab: "profile"
-        onTabSelected: function(tab) {
-            settingsProfile.tabSelected(tab)
+            id: leftNav
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            isDarkMode: settingsProfile.isDarkMode
+            currentTab: "profile"
+            onTabSelected: function(tab) {
+                settingsProfile.tabSelected(tab)
+            }
+            onBackRequested: settingsProfile.backRequested()
         }
-    }
 
     ThemeSwitch {
             id: themeSwitch

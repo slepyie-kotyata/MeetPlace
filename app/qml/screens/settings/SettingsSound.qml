@@ -9,6 +9,7 @@ Rectangle {
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal tabSelected(string tab)
+    signal backRequested()
 
     height: 700
     width: 900
@@ -20,16 +21,17 @@ Rectangle {
     radius: 12
 
     LeftNav {
-        id: leftNav
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        isDarkMode: settingsSound.isDarkMode
-        currentTab: "sound"
-        onTabSelected: function(tab) {
-            settingsSound.tabSelected(tab)
+            id: leftNav
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            isDarkMode: settingsSound.isDarkMode
+            currentTab: "sound"
+            onTabSelected: function(tab) {
+                settingsSound.tabSelected(tab)
+            }
+            onBackRequested: settingsSound.backRequested()
         }
-    }
 
     ControlsSlider {
         id: outputDeviceVolumeSlider

@@ -18,8 +18,16 @@ ApplicationWindow {
     property color reallyLight: "#e7e7e7"
     property color light: "#e0e0e0"
     property bool isDarkMode: false
+    property string previousScreen: "screens/HomeAppWindow.qml"
+    property bool returnToMeeting: false
 
     function openSettingsTab(tab) {
+        const current = String(screenLoader.source)
+            if (!current.endsWith("SettingsProfile.qml") &&
+                !current.endsWith("SettingsCamera.qml") &&
+                !current.endsWith("SettingsSound.qml")) {
+                window.previousScreen = screenLoader.source
+            }
         if (tab === "profile") {
             screenLoader.source = "screens/settings/SettingsProfile.qml"
         } else if (tab === "camera") {
@@ -36,22 +44,14 @@ ApplicationWindow {
 
         onItemChanged: {
             if (item) {
-                if (item.hasOwnProperty("isDarkMode")) {
-                    item.isDarkMode = window.isDarkMode
-
-                    item.isDarkModeChanged.connect(function() {
-                        window.isDarkMode = item.isDarkMode
-                    })
-                }
-
                 if (item.loginRequested) {
                     item.loginRequested.connect(function() {
                         screenLoader.source = "screens/HomeAppWindow.qml"
                     })
                 }
-
                 if (item.openSettingsRequested) {
                     item.openSettingsRequested.connect(function(tab) {
+                        window.returnToMeeting = Boolean(item.isMeetingOpen)
                         window.openSettingsTab(tab)
                     })
                 }
@@ -60,6 +60,17 @@ ApplicationWindow {
                     item.tabSelected.connect(function(tab) {
                         window.openSettingsTab(tab)
                     })
+                }
+
+                if (item.backRequested) {
+                    item.backRequested.connect(function() {
+                        screenLoader.source = window.previousScreen
+                    })
+                }
+
+                if (item.hasOwnProperty("isMeetingOpen") && window.returnToMeeting) {
+                    item.isMeetingOpen = true
+                    window.returnToMeeting = false
                 }
             }
         }

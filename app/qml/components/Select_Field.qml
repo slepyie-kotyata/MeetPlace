@@ -144,17 +144,7 @@ Rectangle {
                         }
                     }
                 }
-        Image {
-            id: options
 
-            anchors.left: parent.left
-            anchors.leftMargin: 4
-            anchors.top: parent.top
-            anchors.topMargin: 5
-
-            source: Qt.resolvedUrl("assets/options.png")
-            visible: select_Field.open
-        }
     }
     Text {
         id: error
