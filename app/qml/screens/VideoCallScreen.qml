@@ -359,7 +359,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
 
                 iconComponent: Component {
-                    VideoIcon {}
+                    VideoIcon {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
 
@@ -368,7 +368,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
 
                 iconComponent: Component {
-                    MonitorIcon {}
+                    MonitorIcon {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
 
@@ -377,7 +377,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
 
                 iconComponent: Component {
-                    Message_square {}
+                    Message_square {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
 
@@ -386,7 +386,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
 
                 iconComponent: Component {
-                    UsersIcon {}
+                    UsersIcon {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
 
@@ -395,7 +395,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
 
                 iconComponent: Component {
-                    User_plus {}
+                    User_plus {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
 
@@ -405,7 +405,7 @@ Rectangle {
 
                 onClicked: videoCallScreen.leaveMeetingRequested()
                 iconComponent: Component {
-                    PhoneOffIcon {}
+                    PhoneOffIcon {isDarkMode: videoCallScreen.isDarkMode}
                 }
             }
         }

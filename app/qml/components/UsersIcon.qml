@@ -1,8 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import "../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: usersIcon
+
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     width: 20
     height: 20
@@ -22,7 +26,7 @@ Rectangle {
 
             fillColor: "transparent"
             fillRule: ShapePath.WindingFill
-            strokeColor: currentTokens.colors.textColor
+            strokeColor: usersIcon.currentTokens.colors.textColor
             strokeWidth: 1.67
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

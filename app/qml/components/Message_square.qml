@@ -25,7 +25,7 @@ Rectangle {
         ShapePath {
             id: icon_ShapePath0
 
-            fillColor: message_square.currentTokens.colors.panelColor
+            fillColor: "transparent"
             fillRule: ShapePath.WindingFill
             strokeColor: message_square.currentTokens.colors.textColor
             strokeWidth: 1.67

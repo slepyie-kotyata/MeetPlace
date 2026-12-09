@@ -2,7 +2,6 @@ import QtQuick.Templates as T
 import QtQuick
 import QtQuick.Shapes
 import "../theme/DesignTokens" as Tokens
-import QtQml
 
 T.Switch {
     enum Status { Status_Default, Status_Hovered, Status_Pressed }
@@ -71,14 +70,18 @@ T.Switch {
             ShapePath {
                 id: indicatorPath
                 fillColor: "transparent"
-                strokeColor: switchRoot.checked ? "#121214" : "#f8f9fa"
+                strokeColor: switchRoot.checked
+                    ? Tokens.Dark_mode.colors.backgroundColor
+                    : Tokens.Light_mode.colors.backgroundColor
                 strokeWidth: 1.5
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
 
                 PathSvg {
                     id: glyphPathSvg
-                    path: "M8 11.7V15.4M8 11.7C7 11.7 6.1 11.3 5.4 10.6M8 11.7C9 11.7 9.9 11.3 10.6 10.6M8 0.6V4.3M8 4.3C9 4.3 9.9 4.7 10.6 5.4M8 4.3C7 4.3 6.1 4.7 5.4 5.4M4.3 8H0.6M4.3 8C4.3 9 4.7 10 5.4 10.6M4.3 8C4.3 7 4.7 6 5.4 5.4M15.4 8H11.7M11.7 8C11.7 9 11.3 10 10.6 10.6M11.7 8C11.7 7 11.3 6 10.6 5.4M10.6 10.6L13.2 13.2M2.8 2.8L5.4 5.4M5.4 10.6L2.8 13.2M13.2 2.8L10.6 5.4"
+                    path: switchRoot.checked
+                        ? "M10.9 7.8C10.9 12.2 6.2 17.3 0 15.4C0 15.4 1.9 14.6 3.1 13C4.4 11.2 5.6 8.2 4.5 5.1C3.5 1.9 0.3 0.3 0.3 0.3C6.4 -1.3 10.9 3.0 10.9 7.8Z"
+                        : "M8 11.7V15.4M8 11.7C7 11.7 6.1 11.3 5.4 10.6M8 11.7C9 11.7 9.9 11.3 10.6 10.6M8 0.6V4.3M8 4.3C9 4.3 9.9 4.7 10.6 5.4M8 4.3C7 4.3 6.1 4.7 5.4 5.4M4.3 8H0.6M4.3 8C4.3 9 4.7 10 5.4 10.6M4.3 8C4.3 7 4.7 6 5.4 5.4M15.4 8H11.7M11.7 8C11.7 9 11.3 10 10.6 10.6M11.7 8C11.7 7 11.3 6 10.6 5.4M10.6 10.6L13.2 13.2M2.8 2.8L5.4 5.4M5.4 10.6L2.8 13.2M13.2 2.8L10.6 5.4"
                 }
             }
         }
@@ -122,12 +125,6 @@ T.Switch {
             PropertyChanges { target: themeSwitch; border.width: 0 }
         }
     ]
-
-    onCheckedChanged: {
-        glyphPathSvg.path = checked
-            ? "M10.9 7.8C10.9 12.2 6.2 17.3 0 15.4C0 15.4 1.9 14.6 3.1 13C4.4 11.2 5.6 8.2 4.5 5.1C3.5 1.9 0.3 0.3 0.3 0.3C6.4 -1.3 10.9 3.0 10.9 7.8Z"
-            : "M8 11.7V15.4M8 11.7C7 11.7 6.1 11.3 5.4 10.6M8 11.7C9 11.7 9.9 11.3 10.6 10.6M8 0.6V4.3M8 4.3C9 4.3 9.9 4.7 10.6 5.4M8 4.3C7 4.3 6.1 4.7 5.4 5.4M4.3 8H0.6M4.3 8C4.3 9 4.7 10 5.4 10.6M4.3 8C4.3 7 4.7 6 5.4 5.4M15.4 8H11.7M11.7 8C11.7 9 11.3 10 10.6 10.6M11.7 8C11.7 7 11.3 6 10.6 5.4M10.6 10.6L13.2 13.2M2.8 2.8L5.4 5.4M5.4 10.6L2.8 13.2M13.2 2.8L10.6 5.4"
-    }
 
     Binding {
         property: "status_1"

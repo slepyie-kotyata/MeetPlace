@@ -5,16 +5,18 @@ import "../theme/DesignTokens" as Tokens
 Rectangle {
     id: phoneOffIcon
 
-    height: 20
-    width: 20
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
+    width: 20
+    height: 20
     color: "transparent"
 
     Shape {
         id: icon
 
-        height: 20
         width: 20
+        height: 20
         anchors.centerIn: parent
         antialiasing: true
         preferredRendererType: Shape.CurveRenderer
@@ -22,9 +24,9 @@ Rectangle {
         ShapePath {
             id: icon_ShapePath0
 
-            fillColor: currentTokens.colors.panelColor
+            fillColor: "transparent"
             fillRule: ShapePath.WindingFill
-            strokeColor: currentTokens.Light_mode.colors.dangerColor
+            strokeColor: phoneOffIcon.currentTokens.colors.dangerColor
             strokeWidth: 1.67
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

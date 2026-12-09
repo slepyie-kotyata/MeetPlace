@@ -5,8 +5,11 @@ import "../theme/DesignTokens" as Tokens
 Rectangle {
     id: select_Field
 
-    enum State_1 { State_1_Default, State_1_Error, State_1_Disabled}
-    enum Value_Type { Value_Type_Default, Value_Type_Placeholder}
+    enum State_1 { State_1_Default, State_1_Error, State_1_Disabled }
+    enum Value_Type { Value_Type_Default, Value_Type_Placeholder }
+
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     property alias chevron_downIcon_ShapePath0StrokeColor: chevron_down.icon_ShapePath0StrokeColor
     property alias labelColor: label.color
@@ -22,246 +25,248 @@ Rectangle {
     property string description: "Description"
     property string error: "Error"
     property bool has_Description: false
-    property bool has_Error: true
+    property bool has_Error: false
     property bool has_Label: true
     property string label: "Label"
     property bool open: false
     property string value: "Value"
 
-    height: 70
-    width: 120
+    signal clicked()
 
+    width: 120
+    height: 70
     color: "transparent"
 
     Text {
         id: label
 
-        height: 22
         width: 121
+        height: 22
 
         anchors.left: parent.left
         anchors.top: parent.top
 
-        color: "#1e1e1e"
+        color: select_Field.currentTokens.colors.textColor
         font.family: "Inter"
         font.pixelSize: 16
         font.weight: Font.Normal
         horizontalAlignment: Text.AlignLeft
+        verticalAlignment: Text.AlignTop
         lineHeight: 22.40
         lineHeightMode: Text.FixedHeight
         text: select_Field.label
-        verticalAlignment: Text.AlignTop
+        textFormat: Text.PlainText
         visible: select_Field.has_Label
         wrapMode: Text.Wrap
     }
+
     Text {
         id: description
 
-        height: 22
         width: 241
+        height: 22
 
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 30
 
-        color: "#757575"
+        color: select_Field.currentTokens.colors.subtextColor
         font.family: "Inter"
         font.pixelSize: 16
         font.weight: Font.Normal
         horizontalAlignment: Text.AlignLeft
+        verticalAlignment: Text.AlignTop
         lineHeight: 22.40
         lineHeightMode: Text.FixedHeight
         text: select_Field.description
-        verticalAlignment: Text.AlignTop
+        textFormat: Text.PlainText
         visible: select_Field.has_Description
         wrapMode: Text.Wrap
     }
+
     Rectangle {
         id: select
 
-        height: 40
         width: 120
+        height: 40
+        radius: 8
 
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 30
 
-        border.color: "#d9d9d9"
+        color: select_Field.currentTokens.colors.backgroundColor
         border.width: 1
-        color: "#ffffff"
-        radius: 8
+        border.color: select_Field.currentTokens.colors.borderColor
+
+        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on border.color { ColorAnimation { duration: 150 } }
 
         Text {
             id: value
 
-            height: 16
             width: 69
+            height: 16
 
             anchors.left: parent.left
             anchors.leftMargin: 16
             anchors.top: parent.top
             anchors.topMargin: 12
 
-            color: "#1e1e1e"
+            color: select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Placeholder
+                ? select_Field.currentTokens.colors.subtextColor
+                : select_Field.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 16
             font.weight: Font.Normal
             horizontalAlignment: Text.AlignLeft
+            verticalAlignment: Text.AlignTop
             lineHeight: 16
             lineHeightMode: Text.FixedHeight
             text: select_Field.value
-            verticalAlignment: Text.AlignTop
-            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
         }
+
         Item {
-                    id: chevron_down
+            id: chevron_down
 
-                    width: 16
-                    height: 16
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            height: 16
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
 
-                    property alias icon_ShapePath0StrokeColor: chevronPath.strokeColor
+            property alias icon_ShapePath0StrokeColor: chevronPath.strokeColor
 
-                    Shape {
-                        anchors.fill: parent
-                        antialiasing: true
-                        preferredRendererType: Shape.CurveRenderer
+            Shape {
+                anchors.fill: parent
+                antialiasing: true
+                preferredRendererType: Shape.CurveRenderer
 
-                        ShapePath {
-                            id: chevronPath
+                ShapePath {
+                    id: chevronPath
 
-                            fillColor: "transparent"
-                            strokeColor: "#1a1a1e"
-                            strokeWidth: 1.6
-                            capStyle: ShapePath.RoundCap
-                            joinStyle: ShapePath.RoundJoin
+                    fillColor: "transparent"
+                    strokeColor: select_Field.currentTokens.colors.textColor
+                    strokeWidth: 1.6
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
 
-                            PathSvg {
-                                path: "M 4 6 L 8 10 L 12 6"
-                            }
-                        }
+                    PathSvg {
+                        path: "M 4 6 L 8 10 L 12 6"
                     }
                 }
+            }
+        }
 
+        MouseArea {
+            anchors.fill: parent
+            enabled: select_Field._currentState !== Select_Field.State_1.State_1_Disabled
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: {
+                select_Field.open = !select_Field.open
+                select_Field.clicked()
+            }
+        }
+
+        Rectangle {
+            id: options
+
+            width: parent.width
+            height: 36
+            radius: 8
+
+            anchors.left: parent.left
+            anchors.top: parent.bottom
+            anchors.topMargin: 4
+
+            color: select_Field.currentTokens.colors.panelColor
+            border.width: 1
+            border.color: select_Field.currentTokens.colors.borderColor
+            visible: select_Field.open && select_Field._currentState !== Select_Field.State_1.State_1_Disabled
+            z: 20
+
+            Text {
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Список скоро появится")
+                font.family: "Inter"
+                font.pixelSize: 14
+                color: select_Field.currentTokens.colors.subtextColor
+                elide: Text.ElideRight
+            }
+        }
     }
+
     Text {
         id: error
 
-        height: 22
         width: 121
+        height: 22
 
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 78
 
-        color: "#900b09"
+        color: select_Field.currentTokens.colors.dangerColor
         font.family: "Inter"
         font.pixelSize: 16
         font.weight: Font.Normal
         horizontalAlignment: Text.AlignLeft
+        verticalAlignment: Text.AlignTop
         lineHeight: 22.40
         lineHeightMode: Text.FixedHeight
         text: select_Field.error
-        verticalAlignment: Text.AlignTop
-        visible: select_Field.has_Error
+        textFormat: Text.PlainText
+        visible: select_Field.has_Error && select_Field._currentState === Select_Field.State_1.State_1_Error
         wrapMode: Text.Wrap
     }
 
     states: [
         State {
-            name: "State=Default, Value Type=Default"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Default && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Default
-    
+            name: "State=Default"
+            when: select_Field._currentState === Select_Field.State_1.State_1_Default
+
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#1e1e1e"
-                description.color: "#757575"
+                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.textColor
+                description.color: select_Field.currentTokens.colors.subtextColor
                 error.visible: false
-                label.color: "#1e1e1e"
-                options.source: Qt.resolvedUrl("assets/options.png")
-                select.border.color: "#d9d9d9"
-                select.color: "#ffffff"
+                label.color: select_Field.currentTokens.colors.textColor
+                select.border.color: select_Field.currentTokens.colors.borderColor
+                select.color: select_Field.currentTokens.colors.backgroundColor
                 select_Field.height: 70
-                value.color: "#1e1e1e"
             }
         },
         State {
-            name: "State=Default, Value Type=Placeholder"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Default && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Placeholder
-    
+            name: "State=Error"
+            when: select_Field._currentState === Select_Field.State_1.State_1_Error
+
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#1e1e1e"
-                description.color: "#757575"
-                error.visible: false
-                label.color: "#1e1e1e"
-                options.source: Qt.resolvedUrl("assets/options_3.png")
-                select.border.color: "#d9d9d9"
-                select.color: "#ffffff"
-                select_Field.height: 70
-                value.color: "#b3b3b3"
-            }
-        },
-        State {
-            name: "State=Error, Value Type=Default"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Error && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Default
-    
-            PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#1e1e1e"
-                description.color: "#757575"
-                label.color: "#1e1e1e"
-                options.source: Qt.resolvedUrl("assets/options_2.png")
-                select.border.color: "#900b09"
-                select.color: "#ffffff"
+                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.textColor
+                description.color: select_Field.currentTokens.colors.subtextColor
+                error.visible: select_Field.has_Error
+                label.color: select_Field.currentTokens.colors.textColor
+                select.border.color: select_Field.currentTokens.colors.dangerColor
+                select.color: select_Field.currentTokens.colors.backgroundColor
                 select_Field.height: 100
-                value.color: "#1e1e1e"
             }
         },
         State {
-            name: "State=Error, Value Type=Placeholder"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Error && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Placeholder
-    
+            name: "State=Disabled"
+            when: select_Field._currentState === Select_Field.State_1.State_1_Disabled
+
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#1e1e1e"
-                description.color: "#757575"
-                label.color: "#1e1e1e"
-                options.source: Qt.resolvedUrl("assets/options_1.png")
-                select.border.color: "#900b09"
-                select.color: "#ffffff"
-                select_Field.height: 100
-                value.color: "#b3b3b3"
-            }
-        },
-        State {
-            name: "State=Disabled, Value Type=Default"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Disabled && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Default
-    
-            PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#b3b3b3"
-                description.color: "#b3b3b3"
+                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.subtextColor
+                description.color: select_Field.currentTokens.colors.subtextColor
                 error.visible: false
-                label.color: "#b3b3b3"
+                label.color: select_Field.currentTokens.colors.subtextColor
                 options.visible: false
-                select.border.color: "#b3b3b3"
-                select.color: "#d9d9d9"
+                select.border.color: select_Field.currentTokens.colors.borderColor
+                select.color: select_Field.currentTokens.colors.panelColor
                 select_Field.height: 70
-                value.color: "#b3b3b3"
-            }
-        },
-        State {
-            name: "State=Disabled, Value Type=Placeholder"
-            when: select_Field._currentState === Select_Field.State_1.State_1_Disabled && select_Field.currentValue_Type === Select_Field.Value_Type.Value_Type_Placeholder
-    
-            PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: "#b3b3b3"
-                description.color: "#b3b3b3"
-                error.visible: false
-                label.color: "#b3b3b3"
-                options.visible: false
-                select.border.color: "#b3b3b3"
-                select.color: "#d9d9d9"
-                select_Field.height: 70
-                value.color: "#b3b3b3"
             }
         }
     ]
