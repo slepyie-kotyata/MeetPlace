@@ -9,6 +9,7 @@ Rectangle {
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal tabSelected(string tab)
+    signal logoutRequested()
 
     height: 700
     width: 900
@@ -34,18 +35,19 @@ Rectangle {
     ThemeSwitch {
         id: themeSwitch
 
-        x: 832
-        y: 20
-
-        height: 24
         width: 48
+        height: 24
 
-        checked: settingsProfile.isDarkMode
-        enabled: true
-        indicatorY: 3
-        onCheckedChanged: {
-            if (settingsProfile.isDarkMode !== checked) {
-                settingsProfile.isDarkMode = checked
+        anchors.top: parent.top
+        anchors.topMargin: 20
+        anchors.right: parent.right
+        anchors.rightMargin: 20
+
+        check_1: settingsProfile.isDarkMode ? ThemeSwitch.Check.Check_On : ThemeSwitch.Check.Check_Off
+        onCheck_1Changed: {
+            const dark = (check_1 === ThemeSwitch.Check.Check_On)
+            if (settingsProfile.isDarkMode !== dark) {
+                settingsProfile.isDarkMode = dark
             }
         }
     }
@@ -69,28 +71,37 @@ Rectangle {
 
         width: 177
 
+        isDarkMode: settingsProfile.isDarkMode
+        mainButton_LightColor: settingsProfile.currentTokens.colors.primaryColor
         labelText: qsTr("Выйти из аккаунта")
         labelColor: settingsProfile.currentTokens.colors.textColor
         labelWidth: 129
+
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            radius: 4
+            color: settingsProfile.currentTokens.colors.primaryColor
+            border.width: 0
+        }
+
+        onClicked: settingsProfile.logoutRequested()
     }
 
     ControlsTextField {
-        id: phoneTextField
+        id: nameTextField
 
         x: 277
-        y: 160.98
+        y: 61
 
         height: 39.02
         width: 219.47
 
-        controlBackgroundBorderWidth: 1.22
-        controlBackgroundRadius: 14.63
         enabled: true
-        placeholder: qsTr("Телефон пользователя")
+        placeholder: qsTr("Имя пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
-        textFontNodeWidth: 165
-        textFontNodeX: 9.75
+        textFontNodeWidth: 134
         textFontNodeY: 10.25
     }
 
@@ -103,34 +114,28 @@ Rectangle {
         height: 39.02
         width: 219.47
 
-        controlBackgroundBorderWidth: 1.22
-        controlBackgroundRadius: 14.63
         enabled: true
         placeholder: qsTr("Почта пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 147
-        textFontNodeX: 9.75
         textFontNodeY: 10.25
     }
 
     ControlsTextField {
-        id: nameTextField
+        id: phoneTextField
 
         x: 277
-        y: 61
+        y: 160.98
 
         height: 39.02
         width: 219.47
 
-        controlBackgroundBorderWidth: 1.22
-        controlBackgroundRadius: 14.63
         enabled: true
-        placeholder: qsTr("Имя пользователя")
+        placeholder: qsTr("Телефон пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
-        textFontNodeWidth: 134
-        textFontNodeX: 9.75
+        textFontNodeWidth: 165
         textFontNodeY: 10.25
     }
 

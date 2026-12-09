@@ -34,18 +34,18 @@ Rectangle {
     ThemeSwitch {
         id: themeSwitch
 
-        x: 832
-        y: 20
-
-        height: 24
         width: 48
+        height: 24
 
-        checked: settingsCamera.isDarkMode
-        enabled: true
-        indicatorY: 3
+        anchors.top: parent.top
+        anchors.topMargin: 20
+        anchors.right: parent.right
+        anchors.rightMargin: 20
+
+        checked: settingsProfile.isDarkMode
         onCheckedChanged: {
-            if (settingsCamera.isDarkMode !== checked) {
-                settingsCamera.isDarkMode = checked
+            if (settingsProfile.isDarkMode !== checked) {
+                settingsProfile.isDarkMode = checked
             }
         }
     }

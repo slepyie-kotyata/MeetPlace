@@ -436,5 +436,6 @@ Rectangle {
             isDarkMode: videoCallScreen.isDarkMode
             onClicked: videoCallScreen.openSettingsRequested("sound")
         }
+
     }
 }

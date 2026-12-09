@@ -14,6 +14,7 @@ Rectangle {
     height: 700
     width: 255
 
+    border.color: leftNav.currentTokens.colors.borderColor
     border.width: 1
     clip: true
     color: leftNav.currentTokens.colors.primaryColor
@@ -47,9 +48,22 @@ Rectangle {
         y: 62
         width: 231
 
+        isDarkMode: leftNav.isDarkMode
         labelText: qsTr("Профиль")
         labelColor: leftNav.currentTokens.colors.textColor
         labelWidth: 180
+
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            radius: 4
+            color: leftNav.currentTokens.colors.primaryColor
+            border.width: 1
+            border.color: leftNav.currentTab === "profile"
+                ? leftNav.currentTokens.colors.subtextColor
+                : leftNav.currentTokens.colors.textColor
+        }
+
         onClicked: {
             leftNav.currentTab = "profile"
             leftNav.tabSelected("profile")
@@ -63,9 +77,22 @@ Rectangle {
         y: 112
         width: 231
 
+        isDarkMode: leftNav.isDarkMode
         labelText: qsTr("Звук")
         labelColor: leftNav.currentTokens.colors.textColor
         labelWidth: 180
+
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            radius: 4
+            color: leftNav.currentTokens.colors.primaryColor
+            border.width: 1
+            border.color: leftNav.currentTab === "sound"
+                ? leftNav.currentTokens.colors.subtextColor
+                : leftNav.currentTokens.colors.textColor
+        }
+
         onClicked: {
             leftNav.currentTab = "sound"
             leftNav.tabSelected("sound")
@@ -79,9 +106,22 @@ Rectangle {
         y: 162
         width: 231
 
+        isDarkMode: leftNav.isDarkMode
         labelText: qsTr("Камера")
         labelColor: leftNav.currentTokens.colors.textColor
         labelWidth: 180
+
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            radius: 4
+            color: leftNav.currentTokens.colors.primaryColor
+            border.width: 1
+            border.color: leftNav.currentTab === "camera"
+                ? leftNav.currentTokens.colors.subtextColor
+                : leftNav.currentTokens.colors.textColor
+        }
+
         onClicked: {
             leftNav.currentTab = "camera"
             leftNav.tabSelected("camera")
