@@ -116,24 +116,17 @@ Rectangle {
         }
     }
     ThemeSwitch {
-            id: themeSwitch
+        id: themeSwitch
 
-            height: 24
-            width: 48
+        height: 24
+        width: 48
 
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.topMargin: Math.min(24, parent.height * 0.05)
-            anchors.rightMargin: Math.min(24, parent.width * 0.05)
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: Math.min(24, parent.height * 0.05)
+        anchors.rightMargin: Math.min(24, parent.width * 0.05)
 
-            checked: authAppWindow.isDarkMode
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    authAppWindow.isDarkMode = !authAppWindow.isDarkMode
-                }
-            }
-        }
+        checked: authAppWindow.isDarkMode
+        onToggled: authAppWindow.isDarkMode = checked
+    }
 }

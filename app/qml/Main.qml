@@ -44,6 +44,13 @@ ApplicationWindow {
 
         onItemChanged: {
             if (item) {
+                if (item.hasOwnProperty("isDarkMode")) {
+                    item.isDarkMode = window.isDarkMode
+
+                    item.isDarkModeChanged.connect(function() {
+                        window.isDarkMode = item.isDarkMode
+                    })
+                }
                 if (item.loginRequested) {
                     item.loginRequested.connect(function() {
                         screenLoader.source = "screens/HomeAppWindow.qml"
