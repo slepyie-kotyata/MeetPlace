@@ -33,24 +33,21 @@ Rectangle {
     }
 
     ThemeSwitch {
-        id: themeSwitch
+            id: themeSwitch
 
-        width: 48
-        height: 24
+            width: 48
+            height: 24
 
-        anchors.top: parent.top
-        anchors.topMargin: 20
-        anchors.right: parent.right
-        anchors.rightMargin: 20
+            anchors.top: parent.top
+            anchors.topMargin: 20
+            anchors.right: parent.right
+            anchors.rightMargin: 20
 
-        check_1: settingsProfile.isDarkMode ? ThemeSwitch.Check.Check_On : ThemeSwitch.Check.Check_Off
-        onCheck_1Changed: {
-            const dark = (check_1 === ThemeSwitch.Check.Check_On)
-            if (settingsProfile.isDarkMode !== dark) {
-                settingsProfile.isDarkMode = dark
+            checked: settingsProfile.isDarkMode
+            onToggled: {
+                settingsProfile.isDarkMode = checked
             }
         }
-    }
 
     Edit_3 {
         id: edit_2
