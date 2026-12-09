@@ -5,26 +5,24 @@ import "../theme/DesignTokens" as Tokens
 Rectangle {
     id: controlsButton_Icon_Placeholder
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+    property color iconColor: currentTokens.colors.panelColor
+
     height: 30
     width: 30
-
     color: "transparent"
-
-    property color iconColor: Tokens.Light_mode.colors.panelColor
 
     Shape {
         id: _vector
 
-        height: 30
-        width: 30
-
-        anchors.centerIn: parent
+        anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             id: _vector_ShapePath0
 
-            fillColor: "#00000000"
+            fillColor: "transparent"
             fillRule: ShapePath.WindingFill
             strokeColor: controlsButton_Icon_Placeholder.iconColor
             strokeWidth: 1

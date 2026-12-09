@@ -1,9 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import "../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: micOff
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     property color iconColor: currentTokens.colors.dangerColor
 
     width: 20

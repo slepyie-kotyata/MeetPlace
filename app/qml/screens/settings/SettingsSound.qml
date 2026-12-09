@@ -94,6 +94,8 @@ Rectangle {
 
         clip: true
         currentProperty_1: MicrophoneTestButton.Property_1.Property_1_Active
+
+        isDarkMode: settingsSound.isDarkMode
     }
 
     ControlsSlider {

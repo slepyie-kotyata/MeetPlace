@@ -23,25 +23,26 @@ Rectangle {
 
     width: 20
     height: 20
-
     color: "transparent"
     clip: true
 
     Mic {
-        anchors.fill: parent
+            anchors.fill: parent
+            isDarkMode: micIcon.isDarkMode
 
-        iconColor: micIcon.currentState === MicIcon.State_1.State_1_Speaking
-                   ? micIcon.speakingColor
-                   : micIcon.activeColor
+            iconColor: micIcon.currentState === MicIcon.State_1.State_1_Speaking
+                       ? micIcon.speakingColor
+                       : micIcon.activeColor
 
-        visible: micIcon.currentState !== MicIcon.State_1.State_1_Muted
-    }
+            visible: micIcon.currentState !== MicIcon.State_1.State_1_Muted
+        }
 
-    Mic_off {
-        anchors.fill: parent
+        Mic_off {
+            anchors.fill: parent
+            isDarkMode: micIcon.isDarkMode
 
-        iconColor: micIcon.mutedColor
+            iconColor: micIcon.mutedColor
 
-        visible: micIcon.currentState === MicIcon.State_1.State_1_Muted
-    }
+            visible: micIcon.currentState === MicIcon.State_1.State_1_Muted
+        }
 }

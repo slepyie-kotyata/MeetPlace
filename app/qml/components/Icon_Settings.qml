@@ -5,26 +5,24 @@ import "../theme/DesignTokens" as Tokens
 Rectangle {
     id: frame_4
 
-    height: 30
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+    property color iconColor: currentTokens.colors.panelColor
+
     width: 30
-
+    height: 30
     color: "transparent"
-
-    property color iconColor: Tokens.Light_mode.colors.panelColor
 
     Shape {
         id: _vector
 
-        height: 30
-        width: 30
-
-        anchors.centerIn: parent
+        anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             id: _vector_ShapePath0
 
-            fillColor: currentTokens.colors.panelColor
+            fillColor: frame_4.currentTokens.colors.panelColor
             fillRule: ShapePath.WindingFill
             strokeColor: frame_4.iconColor
             strokeWidth: 1

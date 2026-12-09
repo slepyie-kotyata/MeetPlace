@@ -1,12 +1,14 @@
 import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
-import QtQml
 
 T.Button {
     enum Status { Status_Default, Status_Hovered, Status_Pressed, Status_Disabled}
 
     id: buttonRoot
+
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     property alias labelX: label.x
     property alias labelY: label.y
@@ -16,29 +18,26 @@ T.Button {
     property alias labelColor: label.color
     property alias mainButton_LightColor: mainButton_Light.color
     property alias labelWidth: label.width
-    property color hoverBorderColor: isDarkMode
-        ? Tokens.Dark_mode.colors.accentColor
-        : Tokens.Light_mode.colors.accentColor
-
-    property bool isDarkMode: false
+    property color hoverBorderColor: buttonRoot.currentTokens.colors.accentColor
 
     property string labelText: "Button"
     property int status_1: MainButton_Light.Status.Status_Default
 
-    height: 40
     width: 86
+    height: 40
 
     background: Rectangle {
         id: mainButton_Light
 
-        border.color: isDarkMode ? Tokens.Light_mode.colors.primaryColor : Tokens.Dark_mode.colors.primaryColor
-        border.width: 0
-        color: mainButton_LightColor
         radius: 4
+        color: buttonRoot.mainButton_LightColor
+        border.width: 0
+        border.color: buttonRoot.currentTokens.colors.primaryColor
+
         Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: currentTokens.colors.panelColor
+                    color: buttonRoot.currentTokens.colors.panelColor
                     opacity: buttonRoot.status_1 === MainButton_Light.Status.Status_Pressed ? 0.1 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 100 } }
                 }
@@ -55,10 +54,9 @@ T.Button {
             id: label
 
             anchors.fill: parent
-
             height: 17
 
-            color: labelColor
+            color: buttonRoot.labelColor
             font.family: "Inter"
             font.pixelSize: 14
 
@@ -79,7 +77,7 @@ T.Button {
                 PropertyChanges {
                                 target: mainButton_Light
                                 border.width: 0
-                                border.color: isDarkMode ? Tokens.Dark_mode.colors.primaryColor : Tokens.Light_mode.colors.primaryColor
+                                border.color: buttonRoot.currentTokens.colors.primaryColor
                             }
             },
             State {
@@ -106,7 +104,7 @@ T.Button {
                 PropertyChanges {
                     target: mainButton_Light
                     border.width: 0
-                    color: currentTokens.colors.borderColor
+                    color: buttonRoot.currentTokens.colors.borderColor
                 }
             }
         ]

@@ -1,12 +1,15 @@
 import QtQuick
 import QtQuick.Shapes
+import "../theme/DesignTokens" as Tokens
 
 Rectangle {
     id: message_square
 
-    height: 20
-    width: 20
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
+    width: 20
+    height: 20
     color: "transparent"
 
     Shape {
@@ -22,9 +25,9 @@ Rectangle {
         ShapePath {
             id: icon_ShapePath0
 
-            fillColor: currentTokens.colors.panelColor
+            fillColor: message_square.currentTokens.colors.panelColor
             fillRule: ShapePath.WindingFill
-            strokeColor: currentTokens.colors.textColor
+            strokeColor: message_square.currentTokens.colors.textColor
             strokeWidth: 1.67
 
             PathSvg {

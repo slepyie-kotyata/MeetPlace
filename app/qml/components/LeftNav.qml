@@ -12,15 +12,23 @@ Rectangle {
     signal tabSelected(string tab)
     signal backRequested()
 
-    height: 700
+    readonly property var navItems: [
+            { key: "profile", title: qsTr("Профиль") },
+            { key: "sound", title: qsTr("Звук") },
+            { key: "camera", title: qsTr("Камера") }
+        ]
+
     width: 255
-
-    border.color: leftNav.currentTokens.colors.borderColor
-    border.width: 1
-    clip: true
-    color: leftNav.currentTokens.colors.primaryColor
+    height: 700
     radius: 12
+    clip: true
 
+    color: leftNav.currentTokens.colors.primaryColor
+    border.width: 1
+    border.color: leftNav.currentTokens.colors.borderColor
+
+    Behavior on color { ColorAnimation { duration: 200 } }
+    Behavior on border.color { ColorAnimation { duration: 200 } }
 
     Rectangle {
         id: backButton
@@ -34,9 +42,6 @@ Rectangle {
         anchors.topMargin: 18
 
         color: "transparent"
-
-        Behavior on border.width { NumberAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
 
         Text {
             anchors.centerIn: parent
@@ -76,90 +81,41 @@ Rectangle {
         verticalAlignment: Text.AlignTop
     }
 
-    MainButton_Light {
-        id: profileButton
+    Column {
+            id: tabsColumn
 
-        x: 12
-        y: 62
-        width: 231
+            x: 12
+            y: 62
+            width: 231
+            spacing: 10
 
-        isDarkMode: leftNav.isDarkMode
-        labelText: qsTr("Профиль")
-        labelColor: leftNav.currentTokens.colors.textColor
-        labelWidth: 180
+            Repeater {
+                model: leftNav.navItems
 
-        Rectangle {
-            anchors.fill: parent
-            z: -1
-            radius: 4
-            color: leftNav.currentTokens.colors.primaryColor
-            border.width: 1
-            border.color: leftNav.currentTab === "profile"
-                ? leftNav.currentTokens.colors.subtextColor
-                : leftNav.currentTokens.colors.textColor
+                delegate: MainButton_Light {
+                    width: tabsColumn.width
+                    isDarkMode: leftNav.isDarkMode
+                    labelText: modelData.title
+                    labelColor: leftNav.currentTokens.colors.textColor
+                    labelWidth: 180
+                    mainButton_LightColor: leftNav.currentTokens.colors.primaryColor
+
+                    Rectangle {
+                        anchors.fill: parent
+                        z: -1
+                        radius: 4
+                        color: leftNav.currentTokens.colors.primaryColor
+                        border.width: 1
+                        border.color: leftNav.currentTab === modelData.key
+                            ? leftNav.currentTokens.colors.subtextColor
+                            : leftNav.currentTokens.colors.textColor
+                    }
+
+                    onClicked: {
+                        leftNav.currentTab = modelData.key
+                        leftNav.tabSelected(modelData.key)
+                    }
+                }
+            }
         }
-
-        onClicked: {
-            leftNav.currentTab = "profile"
-            leftNav.tabSelected("profile")
-        }
-    }
-
-    MainButton_Light {
-        id: soundButton
-
-        x: 12
-        y: 112
-        width: 231
-
-        isDarkMode: leftNav.isDarkMode
-        labelText: qsTr("Звук")
-        labelColor: leftNav.currentTokens.colors.textColor
-        labelWidth: 180
-
-        Rectangle {
-            anchors.fill: parent
-            z: -1
-            radius: 4
-            color: leftNav.currentTokens.colors.primaryColor
-            border.width: 1
-            border.color: leftNav.currentTab === "sound"
-                ? leftNav.currentTokens.colors.subtextColor
-                : leftNav.currentTokens.colors.textColor
-        }
-
-        onClicked: {
-            leftNav.currentTab = "sound"
-            leftNav.tabSelected("sound")
-        }
-    }
-
-    MainButton_Light {
-        id: cameraButton
-
-        x: 12
-        y: 162
-        width: 231
-
-        isDarkMode: leftNav.isDarkMode
-        labelText: qsTr("Камера")
-        labelColor: leftNav.currentTokens.colors.textColor
-        labelWidth: 180
-
-        Rectangle {
-            anchors.fill: parent
-            z: -1
-            radius: 4
-            color: leftNav.currentTokens.colors.primaryColor
-            border.width: 1
-            border.color: leftNav.currentTab === "camera"
-                ? leftNav.currentTokens.colors.subtextColor
-                : leftNav.currentTokens.colors.textColor
-        }
-
-        onClicked: {
-            leftNav.currentTab = "camera"
-            leftNav.tabSelected("camera")
-        }
-    }
 }
