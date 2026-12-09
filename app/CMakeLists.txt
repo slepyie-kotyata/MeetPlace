@@ -53,14 +53,7 @@ qt_add_qml_module(appMeetPlace
         qml/theme/DesignTokens/Light_modeColors.qml
         qml/theme/DesignTokens/Light_modeTheme.qml
     RESOURCES
-        assets/indicator.svg
-        assets/indicator_1.png
-        assets/indicator_2.png
-        assets/indicator_3.svg
-        assets/indicator_4.svg
-        assets/indicator_5.svg
-        assets/indicator_7.svg
-        assets/indicator_8.svg
+
         # По мере создания сюда добавлются новые интерфейсы:
         # qml/screens/StartScreen.qml
         # qml/components/VideoTile.qml

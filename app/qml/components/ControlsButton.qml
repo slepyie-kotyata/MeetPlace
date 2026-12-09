@@ -1,4 +1,3 @@
-
 import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
@@ -21,10 +20,9 @@ T.Button {
     property alias iconSource: iconImage.source
 
     property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
-    readonly property color hoverBorderColor: isDarkMode
-        ? Tokens.Dark_mode.colors.accentColor
-        : Tokens.Light_mode.colors.accentColor
+    readonly property color hoverBorderColor: currentTokens.colors.accentColor
 
     readonly property int currentStatus:
         !enabled ? ControlsButton.Status.Status_Disabled
@@ -39,16 +37,10 @@ T.Button {
     background: Rectangle {
         id: controlBackground
 
-        color: controlsButton.isDarkMode
-            ? Tokens.Dark_mode.colors.primaryColor
-            : Tokens.Light_mode.colors.primaryColor
-
-        border.width: 0
-        border.color: controlsButton.isDarkMode
-            ? Tokens.Dark_mode.colors.primaryColor
-            : Tokens.Light_mode.colors.primaryColor
-
         radius: 4
+        color: controlsButton.currentTokens.colors.primaryColor
+        border.width: 0
+        border.color: controlsButton.currentTokens.colors.primaryColor
 
         Rectangle {
             anchors.fill: parent
@@ -94,55 +86,46 @@ T.Button {
     }
 
     states: [
-        State {
-            name: "Status=Default"
-            when: controlsButton.currentStatus
-                  === ControlsButton.Status.Status_Default
+            State {
+                name: "Status=Default"
+                when: controlsButton.currentStatus === ControlsButton.Status.Status_Default
 
-            PropertyChanges {
-                target: controlBackground
-                border.width: 0
-                border.color: controlsButton.isDarkMode
-                    ? Tokens.Dark_mode.colors.primaryColor
-                    : Tokens.Light_mode.colors.primaryColor
+                PropertyChanges {
+                    target: controlBackground
+                    border.width: 0
+                    border.color: controlsButton.currentTokens.colors.primaryColor
+                }
+            },
+            State {
+                name: "Status=Hovered"
+                when: controlsButton.currentStatus === ControlsButton.Status.Status_Hovered
+
+                PropertyChanges {
+                    target: controlBackground
+                    border.width: 1
+                    border.color: controlsButton.hoverBorderColor
+                }
+            },
+            State {
+                name: "Status=Pressed"
+                when: controlsButton.currentStatus === ControlsButton.Status.Status_Pressed
+
+                PropertyChanges {
+                    target: controlBackground
+                    border.width: 1
+                    border.color: controlsButton.hoverBorderColor
+                }
+            },
+            State {
+                name: "Status=Disabled"
+                when: controlsButton.currentStatus === ControlsButton.Status.Status_Disabled
+
+                PropertyChanges {
+                    target: controlBackground
+                    border.width: 0
+                    border.color: controlsButton.currentTokens.colors.borderColor
+                    color: controlsButton.currentTokens.colors.borderColor
+                }
             }
-        },
-
-        State {
-            name: "Status=Hovered"
-            when: controlsButton.currentStatus
-                  === ControlsButton.Status.Status_Hovered
-
-            PropertyChanges {
-                target: controlBackground
-                border.width: 1
-                border.color: controlsButton.hoverBorderColor
-            }
-        },
-
-        State {
-            name: "Status=Pressed"
-            when: controlsButton.currentStatus
-                  === ControlsButton.Status.Status_Pressed
-
-            PropertyChanges {
-                target: controlBackground
-                border.width: 1
-                border.color: controlsButton.hoverBorderColor
-            }
-        },
-
-        State {
-            name: "Status=Disabled"
-            when: controlsButton.currentStatus
-                  === ControlsButton.Status.Status_Disabled
-
-            PropertyChanges {
-                target: controlBackground
-                border.width: 0
-                border.color: currentTokens.colors.borderColor
-                color: currentTokens.colors.borderColor
-            }
-        }
-    ]
+        ]
 }

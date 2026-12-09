@@ -2,12 +2,13 @@ import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
 
-// F2Qt: QtQuick.Template.Slider
 T.Slider {
     id: controlsSlider
 
     enum Status { Status_Default, Status_Hovered, Status_Pressed, Status_Disabled}
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     property alias grooveHeight: groove.height
     property alias grooveRadius: groove.radius
     property alias grooveWidth: groove.width
@@ -16,34 +17,44 @@ T.Slider {
     property alias handleRadius: handle.radius
     property alias handleWidth: handle.width
 
-    property int currentStatus: !controlsSlider.enabled ? ControlsSlider.Status.Status_Disabled
+    property int currentStatus:
+                !controlsSlider.enabled ? ControlsSlider.Status.Status_Disabled
                 : controlsSlider.pressed ? ControlsSlider.Status.Status_Pressed
                 : controlsSlider.hovered ? ControlsSlider.Status.Status_Hovered
                 : ControlsSlider.Status.Status_Default
 
-    height: 12
     width: 128
-
+    height: 12
     enabled: true
     orientation: Qt.Horizontal
 
     background: Rectangle {
         id: controlBackground
-    
         color: "transparent"
     
         Rectangle {
-            id: groove
-    
-            y: 4
-    
-            height: 4
-            width: 128
-    
-            clip: true
-            color: Tokens.Light_mode.colors.subtextColor
-            radius: 4
-        }
+                    id: groove
+                    y: 4
+                    width: 128
+                    height: 4
+                    radius: 4
+                    clip: true
+                    color: controlsSlider.currentTokens.colors.subtextColor
+
+                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                    Rectangle {
+                        id: fill
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: controlsSlider.visualPosition * parent.width
+                        radius: parent.radius
+                        color: controlsSlider.currentTokens.colors.primaryColor
+
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                }
     }
     handle: Item {
         id: controlHandle
@@ -59,53 +70,27 @@ T.Slider {
         implicitWidth: childrenRect.width
     
         Rectangle {
-            id: handle
-    
-            height: 12
-            width: 12
-    
-            clip: true
-            color: Tokens.Light_mode.colors.primaryColor
-            radius: 6
-        }
+                    id: handle
+                    width: 12
+                    height: 12
+                    radius: 6
+                    clip: true
+                    color: controlsSlider.currentTokens.colors.primaryColor
+
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                }
     }
 
     states: [
-        State {
-            name: "Status=Default"
-            when: controlsSlider.currentStatus === ControlsSlider.Status.Status_Default
-    
-            PropertyChanges {
-                groove.color: Tokens.Light_mode.colors.subtextColor
-                handle.color: Tokens.Light_mode.colors.primaryColor
+            State {
+                name: "Status=Disabled"
+                when: controlsSlider.currentStatus === ControlsSlider.Status.Status_Disabled
+
+                PropertyChanges {
+                    groove.color: controlsSlider.currentTokens.colors.borderColor
+                    fill.color: controlsSlider.currentTokens.colors.borderColor
+                    handle.color: controlsSlider.currentTokens.colors.subtextColor
+                }
             }
-        },
-        State {
-            name: "Status=Hovered"
-            when: controlsSlider.currentStatus === ControlsSlider.Status.Status_Hovered
-    
-            PropertyChanges {
-                groove.color: Tokens.Light_mode.colors.subtextColor
-                handle.color: Tokens.Light_mode.colors.primaryColor
-            }
-        },
-        State {
-            name: "Status=Pressed"
-            when: controlsSlider.currentStatus === ControlsSlider.Status.Status_Pressed
-    
-            PropertyChanges {
-                groove.color: Tokens.Light_mode.colors.subtextColor
-                handle.color: Tokens.Light_mode.colors.primaryColor
-            }
-        },
-        State {
-            name: "Status=Disabled"
-            when: controlsSlider.currentStatus === ControlsSlider.Status.Status_Disabled
-    
-            PropertyChanges {
-                groove.color: "#353535"
-                handle.color: "#595959"
-            }
-        }
-    ]
+        ]
 }

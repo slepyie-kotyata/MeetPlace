@@ -50,6 +50,8 @@ Rectangle {
         handleHeight: 24.84
         handleRadius: 12.42
         handleWidth: 24.84
+
+        isDarkMode: settingsSound.isDarkMode
     }
 
     Select_Field {
@@ -111,6 +113,8 @@ Rectangle {
         handleHeight: 24.84
         handleRadius: 12.42
         handleWidth: 24.84
+
+        isDarkMode: settingsSound.isDarkMode
     }
 
     Select_Field {

@@ -7,35 +7,35 @@ Rectangle {
 
     enum Property_1 { Property_1_Default, Property_1_Disabled, Property_1_Error}
 
+    property bool isDarkMode: false
+    readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     property int currentProperty_1: CameraPreview.Property_1.Property_1_Default
 
-    height: 198
     width: 352
-
-    clip: true
-    color: Tokens.Light_mode.colors.subtextColor
+    height: 198
     radius: 12
+    clip: true
+
+    color: currentTokens.colors.subtextColor
+    Behavior on color { ColorAnimation { duration: 200 } }
 
     Text {
         id: element
 
+        anchors.centerIn: parent
         height: 22
         width: 119
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: 0.50
-        anchors.verticalCenter: parent.verticalCenter
-
-        color: "#ffffff"
+        color: currentTokens.colors.textColor
         font.family: "Inter"
         font.pixelSize: 16
         font.weight: Font.Normal
-        horizontalAlignment: Text.AlignLeft
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
         lineHeight: 22.40
         lineHeightMode: Text.FixedHeight
         text: qsTr("Предпросмотр")
         textFormat: Text.PlainText
-        verticalAlignment: Text.AlignTop
     }
 
     states: [

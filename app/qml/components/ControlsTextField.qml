@@ -1,7 +1,6 @@
 import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
-import QtQml
 
 T.TextField {
     enum Status { Status_Default, Status_Hovered, Status_ActiveFocus, Status_Disabled }
@@ -28,8 +27,8 @@ T.TextField {
     placeholderText: placeholder
     property int status_1: ControlsTextField.Status.Status_Default
 
-    height: 32
     width: 180
+    height: 32
 
     color: textFieldRoot.currentTokens.colors.textColor
     font: textFontNode.font
@@ -40,10 +39,13 @@ T.TextField {
     background: Rectangle {
         id: controlsTextField
 
-        border.color: textFieldRoot.currentTokens.colors.borderColor
-        border.width: 1
-        color: "transparent"
         radius: 12
+        border.width: 1
+        border.color: textFieldRoot.currentTokens.colors.borderColor
+        color: "transparent"
+
+        Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on border.color { ColorAnimation { duration: 150 } }
 
         Text {
             id: textFontNode
@@ -51,8 +53,8 @@ T.TextField {
             x: 8
             y: 8
 
-            height: 15
             width: 60
+            height: 15
 
             color: textFieldRoot.currentTokens.colors.subtextColor
             font.family: "Inter"
