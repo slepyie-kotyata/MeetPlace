@@ -14,6 +14,7 @@ qt_add_qml_module(appMeetPlace
         qml/Main.qml
         qml/screens/AuthAppWindow.qml
         qml/screens/HomeAppWindow.qml
+        qml/screens/RegAppWindow.qml
         qml/screens/VideoCallScreen.qml
         qml/screens/settings/SettingsCamera.qml
         qml/screens/settings/SettingsProfile.qml

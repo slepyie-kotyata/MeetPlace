@@ -10,107 +10,150 @@ Rectangle {
 
     property bool isDarkMode: false
 
-    anchors.fill: parent
-
-    clip: true
+    property string demoEmail: "user@example.com"
+    property string demoPassword: "Password1!"
 
     readonly property var currentTokens: authAppWindow.isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+    readonly property color dangerColor: currentTokens.colors.dangerColor
+
+    readonly property string enteredEmail: emailField.text.trim().toLowerCase()
+    readonly property string enteredPassword: passwordField.text
+
+    readonly property bool isCredentialsValid: enteredEmail === authAppWindow.demoEmail.toLowerCase()
+                                               && enteredPassword === authAppWindow.demoPassword
+
+    property bool showAuthError: false
+
+    anchors.fill: parent
+    clip: true
 
     color: currentTokens.colors.backgroundColor
+    Behavior on color { ColorAnimation { duration: 200 } }
 
     Rectangle {
         id: authCard
 
         anchors.centerIn: parent
-
         width: Math.min(400, parent.width - 32)
-        height: Math.min(302, parent.height - 80)
+        implicitHeight: cardLayout.implicitHeight + 48
+        height: Math.min(implicitHeight, parent.height - 64)
 
         color: currentTokens.colors.panelColor
         radius: 12
+        Behavior on color { ColorAnimation { duration: 200 } }
 
-        MainButton_Light {
-            id: loginButton
-            isDarkMode: authAppWindow.isDarkMode
+        ColumnLayout {
+            id: cardLayout
 
-            x: 24
-            y: parent.height - 24 - height
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 24
+            spacing: 12
 
-            height: 41
-            width: parent.width - 48
+            Text {
+                id: titleText
 
-            labelText: "Вход"
-            labelX: 137
-            labelY: 12.50
-            mainButton_LightHeight: height
-            mainButton_LightWidth: width
-            mainButton_LightColor: currentTokens.colors.primaryColor
-            labelColor: currentTokens.colors.textColor
+                Layout.fillWidth: true
+                Layout.bottomMargin: 8
 
-            onClicked: authAppWindow.loginRequested()
+                color: currentTokens.colors.textColor
+                font.family: "Inter"
+                font.pixelSize: 24
+                font.weight: Font.Normal
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("Авторизация")
+                textFormat: Text.PlainText
+            }
 
-        }
-        ControlsTextField {
-            id: controlsTextField
+            ControlsTextField {
+                id: emailField
 
-            x: 24
-            y: 86
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
 
-            height: 48
-            width: parent.width - 48
+                controlsTextFieldBorderColor: authAppWindow.showAuthError
+                                              ? authAppWindow.dangerColor
+                                              : currentTokens.colors.borderColor
+                controlsTextFieldHeight: 48
+                controlsTextFieldPlaceholder: "Почта"
+                controlsTextFieldWidth: width
+                placeholder: "Почта"
+                status_1: ControlsTextField.Status.Status_Default
+                textFontNodeColor: currentTokens.colors.subtextColor
+                textFontNodeFontPixelSize: 14
+                textFontNodeHeight: 17
+                textFontNodeWidth: 42
+                textFontNodeY: 16
 
-            controlsTextFieldBorderColor: currentTokens.colors.borderColor
-            controlsTextFieldHeight: 48
-            controlsTextFieldPlaceholder: "Почта"
-            controlsTextFieldWidth: width
-            placeholder: "Почта"
-            status_1: ControlsTextField.Status.Status_Default
-            textFontNodeColor: currentTokens.colors.subtextColor
-            textFontNodeFontPixelSize: 14
-            textFontNodeHeight: 17
-            textFontNodeWidth: 42
-            textFontNodeY: 16
-        }
-        ControlsTextField {
-            id: controlsTextField_1
+                onTextChanged: authAppWindow.showAuthError = false
+            }
 
-            x: 24
-            y: 156
+            ControlsTextField {
+                id: passwordField
 
-            height: 48
-            width: parent.width - 48
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
 
-            controlsTextFieldBorderColor: currentTokens.colors.borderColor
-            controlsTextFieldHeight: 48
-            controlsTextFieldPlaceholder: "Пароль"
-            controlsTextFieldWidth: width
-            placeholder: "Пароль"
-            status_1: ControlsTextField.Status.Status_Default
-            textFontNodeColor: currentTokens.colors.subtextColor
-            textFontNodeFontPixelSize: 14
-            textFontNodeHeight: 17
-            textFontNodeWidth: 52
-            textFontNodeY: 16
-        }
-        Text {
-            id: titleText
+                echoMode: TextInput.Password
+                controlsTextFieldBorderColor: authAppWindow.showAuthError
+                                              ? authAppWindow.dangerColor
+                                              : currentTokens.colors.borderColor
+                controlsTextFieldHeight: 48
+                controlsTextFieldPlaceholder: "Пароль"
+                controlsTextFieldWidth: width
+                placeholder: "Пароль"
+                status_1: ControlsTextField.Status.Status_Default
+                textFontNodeColor: currentTokens.colors.subtextColor
+                textFontNodeFontPixelSize: 14
+                textFontNodeHeight: 17
+                textFontNodeWidth: 52
+                textFontNodeY: 16
 
-            width: parent.width - 48
-            height: 29
+                onTextChanged: authAppWindow.showAuthError = false
+            }
 
-            x: (parent.width - width) / 2
-            y: 35
+            Text {
+                id: authErrorText
 
-            color: currentTokens.colors.textColor
-            font.family: "Inter"
-            font.pixelSize: 24
-            font.weight: Font.Normal
-            horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Авторизация")
-            textFormat: Text.PlainText
-            verticalAlignment: Text.AlignTop
+                visible: authAppWindow.showAuthError
+                Layout.fillWidth: true
+
+                color: authAppWindow.dangerColor
+                font.family: "Inter"
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+                text: qsTr("Неверная почта или пароль")
+            }
+
+            MainButton_Light {
+                id: loginButton
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: 41
+                Layout.topMargin: 8
+
+                isDarkMode: authAppWindow.isDarkMode
+                labelText: "Вход"
+                labelX: 137
+                labelY: 12.50
+                mainButton_LightHeight: height
+                mainButton_LightWidth: width
+                mainButton_LightColor: currentTokens.colors.primaryColor
+                labelColor: currentTokens.colors.textColor
+
+                onClicked: {
+                    if (authAppWindow.isCredentialsValid) {
+                        authAppWindow.showAuthError = false
+                        authAppWindow.loginRequested()
+                    } else {
+                        authAppWindow.showAuthError = true
+                    }
+                }
+            }
         }
     }
+
     ThemeSwitch {
         id: themeSwitch
 
