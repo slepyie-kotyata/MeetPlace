@@ -37,7 +37,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--video-encoder", default="libx264", choices=("libx264", "libvpx", "h264_videotoolbox"))
+    parser.add_argument("--rtp-probe", help="path to h264-rtp-probe; requires an H.264 encoder")
     args = parser.parse_args()
+    if args.rtp_probe and args.video_encoder == "libvpx":
+        parser.error("--rtp-probe requires an H.264 encoder")
     executable = shutil.which(args.ffmpeg)
     if not executable:
         parser.error("ffmpeg executable not found")
@@ -63,6 +66,11 @@ def main():
         run(ffmpeg + ["-f", "rawvideo", "-pixel_format", "yuv420p", "-video_size", f"{WIDTH}x{HEIGHT}",
                       "-framerate", "15", "-i", str(video_in), "-frames:v", str(FRAMES), "-c:v",
                       args.video_encoder, "-g", "15", "-bf", "0", str(video_encoded)])
+        if args.rtp_probe:
+            reconstructed = root / "reconstructed.h264"
+            output = run([args.rtp_probe, str(video_encoded), str(reconstructed)])
+            print(output.decode(errors="replace").strip())
+            video_encoded = reconstructed
         run(ffmpeg + ["-i", str(video_encoded), "-pix_fmt", "yuv420p", "-f", "rawvideo", str(video_out)])
         decoded_video = video_out.read_bytes()
         frame_size = WIDTH * HEIGHT * 3 // 2

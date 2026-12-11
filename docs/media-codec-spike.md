@@ -26,7 +26,20 @@ Homebrew FFmpeg в этом эксперименте собран с `--enable-g
 
 `ctest --test-dir <build> --output-on-failure` включает `rtp-packetizer-tests`: искусственный Opus payload проходит packetize/depacketize, а искусственный H.264 NAL — фрагментацию и сборку; проверяются байты и payload type. Это проверка API уже подключённой библиотеки, не декодирование валидного потока и не DTLS/SRTP, сеть, потери, jitter или SDP negotiation.
 
+Дополнительно доступен ручной сквозной offline probe для настоящего H.264:
+
+```sh
+cmake --build build/media-check --target h264-rtp-probe --config Release
+python3 tests/codec-spike/roundtrip.py --rtp-probe build/media-check/tests/unit/h264-rtp-probe
+```
+
+Путь к executable зависит от генератора CMake и ОС. Требуется внешний FFmpeg с libx264; на macOS вместо него можно указать `--video-encoder h264_videotoolbox`. На macOS для libx264 получено 17 RTP-пакетов, восстановлены и декодированы все 12 кадров. Это offline проверка: весь elementary stream намеренно передаётся как одно сообщение с одним RTP timestamp. Поэтому она **не проверяет** границы access units, реальные timestamps, RTCP, packet loss, WebRTC и пригодность такой передачи для звонка. Opus в этой команде по-прежнему проверяется отдельно, без RTP.
+
 ## Открытые задачи перед Media-3
+
+На клиентском `core` после `9be0de9` и серверном `001dd12` поля SDP/ICE согласованы; пользователь подтвердил deploy серверного коммита. Реальный обмен двух клиентов через сервер и интернет ещё не проверен. Не добавлять обходной второй протокол в media layer.
+
+`media-track-tests` локально подключает два `PeerManager` через прямой обмен SDP/ICE, добавляет send-only Opus/H.264 tracks через `setPrepareMedia`, проверяет получение исходных тестовых байтов через `remoteTrackReady` и `onFrame`, затем закрывает соединения и повторяет цикл. Используются синтетические payload, а не валидный кодированный поток; тест не проверяет двустороннее медиа, signaling-сервер, TURN, кодеки или захват устройств. Тест пройден на macOS; Linux и Windows требуют CI.
 
 1. С Dev3 согласовать media hook и порядок добавления tracks на offerer/answerer; проверить его фактическим SDP в `feat/mesh` после Network-5.
 2. Подготовить реальный encode → RTP → decode тест с настоящими samples, затем передачу tracks через два `PeerConnection`, в том числе TURN relay-only.

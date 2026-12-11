@@ -5,7 +5,10 @@
 #include <qlogging.h>
 
 SignalClient::SignalClient(QObject *parent) : QObject(parent) {
-    connect(&p_webSocket, &QWebSocket::connected, this, [this]() { qDebug() << "connected to socket"; emit socketConnected(); });
+    connect(&p_webSocket, &QWebSocket::connected, this, [this]() {
+        qDebug() << "connected to socket";
+        emit socketConnected();
+    });
     connect(&p_webSocket, &QWebSocket::disconnected, this, &SignalClient::socketDisconnected);
     connect(&p_webSocket, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
         emit socketError(p_webSocket.errorString()); // отправляем CallController
