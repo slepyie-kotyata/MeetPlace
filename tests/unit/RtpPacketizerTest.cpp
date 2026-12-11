@@ -11,7 +11,7 @@ class RtpPacketizerTest : public QObject {
     void opusPayloadRoundTrip() {
         auto config = std::make_shared<rtc::RtpPacketizationConfig>(1234, "test", 111, 48000);
         rtc::OpusRtpPacketizer packetizer(config);
-        rtc::OpusRtpDepacketizer depacketizer;
+        rtc::RtpDepacketizer depacketizer(48000);
         rtc::binary payload{std::byte{0x11}, std::byte{0x22}, std::byte{0x33}};
         rtc::message_vector messages{rtc::make_message(payload.begin(), payload.end())};
         packetizer.outgoing(messages, {});
