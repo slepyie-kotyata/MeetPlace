@@ -37,7 +37,9 @@ python3 tests/codec-spike/roundtrip.py --rtp-probe build/media-check/tests/unit/
 
 ## Открытые задачи перед Media-3
 
-На `core` после PR #21 `CallController` читает `peerId` и верхнеуровневые `sdp`/`candidate`, а отправляет `to`. В локально доступной `origin/server` контракт использует `peer_id`, `target_id` и `payload`; структура `Payload` в этой версии содержит ICE-поля, но не SDP. Перед сетевым media-тестом Dev3 нужно совместно проверить актуальный развёрнутый сервер и исправить контракт и тесты на обеих сторонах. Влитый PR сам по себе не подтверждает прохождение WebRTC по интернету. Не добавлять обходной второй протокол в media layer.
+На клиентском `core` после `9be0de9` и серверном `001dd12` поля SDP/ICE согласованы; пользователь подтвердил deploy серверного коммита. Реальный обмен двух клиентов через сервер и интернет ещё не проверен. Не добавлять обходной второй протокол в media layer.
+
+`media-track-tests` локально подключает два `PeerManager` через прямой обмен SDP/ICE, добавляет send-only Opus/H.264 tracks через `setPrepareMedia`, проверяет получение исходных тестовых байтов через `remoteTrackReady` и `onFrame`, затем закрывает соединения и повторяет цикл. Используются синтетические payload, а не валидный кодированный поток; тест не проверяет двустороннее медиа, signaling-сервер, TURN, кодеки или захват устройств. Тест пройден на macOS; Linux и Windows требуют CI.
 
 1. С Dev3 согласовать media hook и порядок добавления tracks на offerer/answerer; проверить его фактическим SDP в `feat/mesh` после Network-5.
 2. Подготовить реальный encode → RTP → decode тест с настоящими samples, затем передачу tracks через два `PeerConnection`, в том числе TURN relay-only.
