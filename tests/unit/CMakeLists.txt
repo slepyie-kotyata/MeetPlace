@@ -15,3 +15,7 @@ add_test(NAME rtp-packetizer-tests COMMAND rtp-packetizer-tests)
 
 qt_add_executable(h264-rtp-probe ../codec-spike/h264_rtp_probe.cpp)
 target_link_libraries(h264-rtp-probe PRIVATE core)
+
+qt_add_executable(call-tests CallTest.cpp)
+target_link_libraries(call-tests PRIVATE Qt6::Test core)
+add_test(NAME call-tests COMMAND call-tests)

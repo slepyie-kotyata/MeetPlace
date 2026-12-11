@@ -28,8 +28,10 @@ static const QHash<QString, MessageType> typeMap = {
     {"error", MessageType::Error},
 };
 
-CallController::CallController(QObject *parent)
-    : QObject(parent), connState(Idle), micEnabled(false), cameraEnabled(false) {
+CallController::CallController(QObject *parent) : CallController(QUrl(WS_URL), parent) {}
+
+CallController::CallController(const QUrl &url, QObject *parent)
+    : QObject(parent), signalingUrl(url), connState(Idle), micEnabled(false), cameraEnabled(false) {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
     peerManager = new PeerManager(this);
@@ -45,10 +47,8 @@ CallController::CallController(QObject *parent)
 
 void CallController::handleMessage(const QJsonObject &message) {
     QString typeStr = message.value("type").toString();
-    QString id = message.value("peerId").toString();
+    QString id = message.value("peer_id").toString();
     QString name = message.value("name").toString();
-    QJsonDocument doc(message);
-    QString jsonString = doc.toJson(QJsonDocument::Indented);
 
     MessageType type = typeMap.value(typeStr, MessageType::Unknown);
     switch (type) {
@@ -84,11 +84,13 @@ void CallController::handleMessage(const QJsonObject &message) {
         qDebug() << "unknown type: " << typeStr;
         break;
     }
-    qDebug() << "message: " << jsonString;
 };
 
 // КОНТРОЛЛЕРЫ
 void CallController::handleJoined(const QJsonObject &message) {
+    if (connState != Connecting || intentionalLeave)
+        return;
+    roomJoined = true;
     setState(JoinedRoom);
     QJsonArray peers = message.value("peers").toArray();
     if (!peers.isEmpty()) {
@@ -99,22 +101,29 @@ void CallController::handleJoined(const QJsonObject &message) {
             QJsonObject peer = value.toObject();
             QString peerId = peer.value("peer_id").toString();
             QString peerName = peer.value("name").toString();
-            createPeerForParticipant(peerId, true);
-            peerModel->addPeer(peerId, peerName);
+            if (!peerId.isEmpty() && peerId != id) {
+                peerModel->addPeer(peerId, peerName);
+                createPeerForParticipant(peerId, true);
+            }
         }
     }
 };
 
 void CallController::handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message) {
+    if (!roomJoined || peerId.isEmpty() || peerId == id)
+        return;
     peerModel->addPeer(peerId, name);
     createPeerForParticipant(peerId, false);
     emit peerJoined(peerId, name);
 };
 
 void CallController::handlePeerLeft(const QString &peerId, const QJsonObject &message) {
+    if (!roomJoined || !peerStates.contains(peerId))
+        return;
     peerManager->removePeer(peerId);
     peerStates.remove(peerId);
     peerModel->removePeer(peerId);
+    updatePeerConnectionState();
     emit peerLeft(peerId);
 };
 
@@ -123,21 +132,21 @@ void CallController::handleStateChanged(const QString &peerId, const QString &na
     bool isEnabled = message.value("enabled").toBool();
 
     if (media == "video") {
-        peerModel->setPeerCamera(id, isEnabled);
+        peerModel->setPeerCamera(peerId, isEnabled);
     }
     if (media == "audio") {
-        peerModel->setPeerMic(id, isEnabled);
+        peerModel->setPeerMic(peerId, isEnabled);
     }
 };
 
 void CallController::handleOffer(const QString &peerId, const QJsonObject &message) {
-    const QString sdp = message.value("sdp").toString();
+    const QString sdp = message.value("payload").toObject().value("sdp").toString();
     if (peerId.isEmpty() || sdp.isEmpty()) {
         qWarning() << "Received invalid offer";
         return;
     }
 
-    if (!createPeerForParticipant(peerId, false)) {
+    if (!roomJoined || !peerStates.contains(peerId)) {
         qWarning() << "Failed to create peer for offer:" << peerId;
         return;
     }
@@ -145,14 +154,14 @@ void CallController::handleOffer(const QString &peerId, const QJsonObject &messa
 };
 
 void CallController::handleAnswer(const QString &peerId, const QJsonObject &message) {
-    const QString sdp = message.value("sdp").toString();
+    const QString sdp = message.value("payload").toObject().value("sdp").toString();
 
     if (peerId.isEmpty() || sdp.isEmpty()) {
         qWarning() << "Received invalid answer";
         return;
     }
 
-    if (!peerStates.contains(peerId)) {
+    if (!roomJoined || !peerStates.contains(peerId)) {
         qWarning() << "Received answer from unknown peer:" << peerId;
         return;
     }
@@ -160,15 +169,16 @@ void CallController::handleAnswer(const QString &peerId, const QJsonObject &mess
 };
 
 void CallController::handleIce(const QString &peerId, const QJsonObject &message) {
-    const QString candidate = message.value("candidate").toString();
-    const QString sdpMid = message.value("sdp_mid").toString();
+    const QJsonObject payload = message.value("payload").toObject();
+    const QString candidate = payload.value("candidate").toString();
+    const QString sdpMid = payload.value("sdp_mid").toString();
 
     if (peerId.isEmpty() || candidate.isEmpty()) {
         qWarning() << "Received invalid ICE candidate";
         return;
     }
 
-    if (!createPeerForParticipant(peerId, false)) {
+    if (!roomJoined || !peerStates.contains(peerId)) {
         qWarning() << "Failed to create peer for ICE:" << peerId;
         return;
     }
@@ -183,6 +193,8 @@ void CallController::handleServerError(const QJsonObject &message) {
 }
 
 void CallController::handleError(const QString &errorStr) {
+    if (intentionalLeave)
+        return;
     emit errorOccurred("socket_error", errorStr);
     setState(Error);
 };
@@ -194,8 +206,9 @@ void CallController::sendPeerMessage(const QString &to, const QJsonObject &messa
     // }
     QJsonObject outgoing = message;
 
-    outgoing["peer_id"] = id;
-    outgoing["to"] = to;
+    if (!roomJoined || !peerStates.contains(to))
+        return;
+    outgoing["target_id"] = to;
     sigClient->sendJson(outgoing);
 };
 
@@ -215,6 +228,7 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
     }
 
     peerStates[peerId] = "new";
+    updatePeerConnectionState();
     if (initiateOffer) {
         peerManager->createOffer(peerId);
     }
@@ -222,12 +236,17 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
 };
 
 void CallController::handlePeerStateChanged(const QString &peerId, const QString &state) {
+    if (!roomJoined || !peerStates.contains(peerId))
+        return;
     peerStates[peerId] = state;
+    updatePeerConnectionState();
     qDebug() << "Peer state changed:" << peerId << state;
 };
 
 void CallController::handlePeerError(const QString &peerId, const QString &message) {
-    peerStates[peerId] = "failed";
+    if (peerStates.contains(peerId))
+        peerStates[peerId] = "failed";
+    updatePeerConnectionState();
     emit errorOccurred("peer_error", QString("Peer %1: %2").arg(peerId, message));
 };
 
@@ -236,8 +255,7 @@ void CallController::handleLocalIceCandidateReady(const QString &peerId, const Q
     // if (!roomJoined) { return; }
     QJsonObject message;
     message["type"] = "ice";
-    message["candidate"] = candidate;
-    message["sdp_mid"] = sdpMid;
+    message["payload"] = QJsonObject{{"candidate", candidate}, {"sdp_mid", sdpMid}};
     sendPeerMessage(peerId, message);
 };
 
@@ -245,12 +263,18 @@ void CallController::handleLocalDescriptionReady(const QString &peerId, const QS
     // if (!roomJoined) { return; }
     QJsonObject message;
     message["type"] = type;
-    message["sdp"] = sdp;
+    message["payload"] = QJsonObject{{"sdp", sdp}};
     sendPeerMessage(peerId, message);
 }
 
 void CallController::handleSocketDisconnected() {
+    roomJoined = false;
     clearPeerConnections();
+    if (intentionalLeave) {
+        intentionalLeave = false;
+        setState(Idle);
+        return;
+    }
     // if (intentionalLeave) {
     //     intentionalLeave = false;
     //     return;
@@ -269,11 +293,37 @@ void CallController::clearPeerConnections() {
     peerStates.clear();
 };
 
+void CallController::updatePeerConnectionState() {
+    if (!roomJoined || connState == Error)
+        return;
+    if (peerStates.isEmpty()) {
+        setState(JoinedRoom);
+        return;
+    }
+    bool allConnected = true;
+    for (const auto &state : peerStates) {
+        if (state == "failed" || state == "disconnected" || state == "closed") {
+            setState(Disconnected);
+            return;
+        }
+        if (state != "connected")
+            allConnected = false;
+    }
+    setState(allConnected ? Connected : Negotiating);
+}
+
 void CallController::joinCall(const QString &roomId, const QString &peerId) {
+    if (intentionalLeave)
+        return;
+    if (connState != Idle && connState != Disconnected && connState != Error)
+        return;
+    intentionalLeave = false;
+    roomJoined = false;
+    clearPeerConnections();
     setState(Connecting);
     id = peerId;
 
-    QUrl url(WS_URL);
+    QUrl url(signalingUrl);
     QUrlQuery query;
     query.addQueryItem("room_id", roomId);
     query.addQueryItem("peer_id", id);
@@ -283,6 +333,9 @@ void CallController::joinCall(const QString &roomId, const QString &peerId) {
 };
 
 void CallController::leaveCall() {
+    intentionalLeave = sigClient->isActive();
+    roomJoined = false;
+    clearPeerConnections();
     sigClient->disconnectFromServer();
     setState(Idle);
 };
@@ -320,10 +373,10 @@ void CallController::micToggleConfirmed(bool enable) {
 
     QJsonObject msg;
     msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["peerId"] = id;
     msg["media"] = "audio";
     msg["enabled"] = micEnabled;
-    sigClient->sendJson(msg);
+    if (roomJoined)
+        sigClient->sendJson(msg);
 };
 
 void CallController::cameraToggleConfirmed(bool enable) {
@@ -332,10 +385,10 @@ void CallController::cameraToggleConfirmed(bool enable) {
 
     QJsonObject msg;
     msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["peerId"] = id;
     msg["media"] = "video";
     msg["enabled"] = cameraEnabled;
-    sigClient->sendJson(msg);
+    if (roomJoined)
+        sigClient->sendJson(msg);
 };
 
 void CallController::mediaError(const QString code, const QString msg) {

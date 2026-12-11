@@ -7,7 +7,7 @@
 
 namespace {
 // CallController::ConnState приватный enum: Idle=0, Connecting=1, Connected=2
-constexpr int StateConnected = 2;
+constexpr auto StateConnected = CallController::JoinedRoom; // сценарий toggle требует входа в комнату, не P2P
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -56,15 +56,17 @@ int main(int argc, char *argv[]) {
     QObject::connect(&camera, &LocalCameraManager::mediaErrorOccurred, &controller, &CallController::mediaError);
 
     // --- сценарий ---
-    QTimer::singleShot(100, [&controller]() {
-        qDebug() << "Отправляем запрос на вход в комнату 'test-room' под id 'user1'...";
-        controller.joinCall("test-room", "user1");
+    const QString room = app.arguments().value(1, "test-room");
+    const QString peer = app.arguments().value(2, "user1");
+    QTimer::singleShot(100, [&controller, room, peer]() {
+        qDebug() << "Отправляем запрос на вход в комнату" << room << "под id" << peer;
+        controller.joinCall(room, peer);
     });
 
     QObject::connect(&controller, &CallController::stateChanged, [&controller, &app]() {
-        if (static_cast<int>(controller.getState()) != StateConnected)
+        if (controller.getState() != StateConnected)
             return;
-        qDebug() << ">>> CONNECTED — запускаем сценарий toggle:";
+        qDebug() << ">>> JOINED ROOM — запускаем сценарий toggle:";
         QTimer::singleShot(1000, [&controller] {
             qDebug() << ">>> toggleMic() -> ON";
             controller.toggleMic();

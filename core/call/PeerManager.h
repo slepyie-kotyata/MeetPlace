@@ -7,6 +7,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <functional>
 #include <qobject.h>
 #include <qtmetamacros.h>
 
@@ -29,10 +30,16 @@ class PeerManager : public QObject {
                                                                                                          // кандидат
     void peerStateChanged(const QString &peerId, const QString &state);
     void peerError(const QString &peerId, const QString &message);
+    void remoteTrackReady(const QString &peerId, std::shared_ptr<rtc::Track> track);
+    void peerClosing(const QString &peerId);
 
   public:
     PeerManager(QObject *parent = nullptr);
     ~PeerManager() override;
+    // Вызывается в Qt-потоке до offer и после remote offer, но до answer.
+    using PrepareMedia = std::function<bool(const QString &, const std::shared_ptr<rtc::PeerConnection> &, bool)>;
+    bool setConfiguration(const rtc::Configuration &configuration);
+    void setPrepareMedia(PrepareMedia prepare);
     // операции с Peer-соединением
     std::shared_ptr<rtc::PeerConnection> createPeer(const QString &peerId);
     void removePeer(const QString &peerId);
@@ -53,5 +60,7 @@ class PeerManager : public QObject {
     static QString stateToString(rtc::PeerConnection::State state);
     QHash<QString, PeerContext> peers;
     rtc::Configuration config;
+    PrepareMedia prepareMedia;
+    static constexpr int MaxPendingIceCandidates = 256;
 };
 #endif
