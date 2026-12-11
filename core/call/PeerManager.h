@@ -24,14 +24,15 @@ struct PeerContext {
 class PeerManager : public QObject {
     Q_OBJECT
 signals:
-   void localDescriptionReady(const QString &peerId, const QString &type, const QString &sdp);
-   void localIceCandidateReady( const QString &peerId, const QString &candidate, const QString &sdpMid, int sdpMLineIndex);
-   void connectionStateChanged(const QString &peerId, const QString &state);
+   void localDescriptionReady(const QString &peerId, const QString &type, const QString &sdp); // есть sdp
+   void localIceCandidateReady( const QString &peerId, const QString &candidate, const QString &sdpMid); //есть кандидат
+   void peerStateChanged(const QString &peerId, const QString &state);
    void peerError(const QString &peerId, const QString &message);
 public:
     PeerManager(QObject *parent = nullptr);
+    ~PeerManager() override;
     // операции с Peer-соединением
-    void createPeer(const QString &peerId);
+    std::shared_ptr<rtc::PeerConnection> createPeer(const QString &peerId);
     void removePeer(const QString &peerId);
     void closeAll();
     // работа с SDP
@@ -40,10 +41,14 @@ public:
     void handleAnswer(const QString &peerId,const QString &sdp);
     void handleIce(const QString &peerId, const QString &candidate, const QString &sdpMid);
 private:
-    QHash<QString, PeerContext> m_peers;
-    rtc::Configuration m_config;
     void flushPendingIce(const QString &peerId); // очистка от ненужных кандидатов
-    bool hasPeer(const QString &peerId) const;
-    bool isConnected(const QString &peerId) const;
+    PeerContext* findPeerContext(const QString &peerId);
+    // bool isConnected(const QString &peerId) const;
+    // TODO: метод добавления трека (аудио, видео)
+    void setupCallbacks(const QString &peerId, const std::shared_ptr<rtc::PeerConnection> &connection);
+    bool isCurrentPeer(const QString &peerId, const std::weak_ptr<rtc::PeerConnection> &connection) const;
+    static QString stateToString(rtc::PeerConnection::State state);
+    QHash<QString, PeerContext> peers;
+    rtc::Configuration config;
 };
 #endif
