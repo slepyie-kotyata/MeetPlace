@@ -1,7 +1,7 @@
 #include "PeerModel.h"
 #include <qtmetamacros.h>
 
-PeerModel::PeerModel(QObject *parent) : QAbstractListModel(parent) {};
+PeerModel::PeerModel(QObject *parent) : QAbstractListModel(parent) {}
 
 int PeerModel::rowCount(const QModelIndex &parent) const {
     if (parent.isValid()) {
