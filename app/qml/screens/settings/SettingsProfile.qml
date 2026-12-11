@@ -22,34 +22,34 @@ Rectangle {
     radius: 12
 
     LeftNav {
-            id: leftNav
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            isDarkMode: settingsProfile.isDarkMode
-            currentTab: "profile"
-            onTabSelected: function(tab) {
-                settingsProfile.tabSelected(tab)
-            }
-            onBackRequested: settingsProfile.backRequested()
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsProfile.isDarkMode
+        currentTab: "profile"
+        onTabSelected: function(tab) {
+            settingsProfile.tabSelected(tab)
         }
+        onBackRequested: settingsProfile.backRequested()
+    }
 
     ThemeSwitch {
-            id: themeSwitch
+        id: themeSwitch
 
-            width: 48
-            height: 24
+        width: 48
+        height: 24
 
-            anchors.top: parent.top
-            anchors.topMargin: 20
-            anchors.right: parent.right
-            anchors.rightMargin: 20
+        anchors.top: parent.top
+        anchors.topMargin: 20
+        anchors.right: parent.right
+        anchors.rightMargin: 20
 
-            checked: settingsProfile.isDarkMode
-            onToggled: {
-                settingsProfile.isDarkMode = checked
-            }
+        checked: settingsProfile.isDarkMode
+        onToggled: {
+            settingsProfile.isDarkMode = checked
         }
+    }
 
     Edit_3 {
         id: edit_2

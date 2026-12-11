@@ -18,8 +18,6 @@ Rectangle {
 
     color: roomMembers.currentTokens.colors.primaryColor
 
-    Behavior on color { ColorAnimation { duration: 200 } }
-
     ListModel {
         id: membersModel
 
@@ -81,8 +79,6 @@ Rectangle {
             color: closeMouseArea.containsMouse
                 ? roomMembers.currentTokens.colors.borderColor
                 : "transparent"
-
-            Behavior on color { ColorAnimation { duration: 150 } }
 
             Shape {
                 width: 14

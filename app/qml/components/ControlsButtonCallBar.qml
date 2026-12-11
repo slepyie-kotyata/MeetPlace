@@ -1,4 +1,3 @@
-
 import QtQuick.Templates as T
 import QtQuick
 import "../theme/DesignTokens" as Tokens
@@ -39,8 +38,6 @@ T.Button {
         border.color: controlsButtonCallBar.currentTokens.colors.borderColor
         color: controlsButtonCallBar.currentTokens.colors.backgroundColor
 
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
     }
 
     contentItem: Item {

@@ -30,8 +30,6 @@ T.Switch {
         color: switchRoot.checked ? Tokens.Dark_mode.colors.primaryColor : Tokens.Light_mode.colors.primaryColor
         radius: height / 2
 
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on border.width { NumberAnimation { duration: 150 } }
     }
 
     contentItem: Item {

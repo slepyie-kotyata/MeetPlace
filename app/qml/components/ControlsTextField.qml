@@ -44,9 +44,6 @@ T.TextField {
         border.color: textFieldRoot.currentTokens.colors.borderColor
         color: "transparent"
 
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
-
         Text {
             id: textFontNode
 

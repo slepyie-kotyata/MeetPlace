@@ -366,10 +366,6 @@ Rectangle {
                             ? videoCallScreen.currentTokens.colors.primaryColor
                             : videoCallScreen.currentTokens.colors.subtextColor
 
-                        Behavior on width { NumberAnimation { duration: 120 } }
-                        Behavior on height { NumberAnimation { duration: 120 } }
-                        Behavior on color { ColorAnimation { duration: 120 } }
-
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor

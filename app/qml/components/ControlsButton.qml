@@ -49,22 +49,8 @@ T.Button {
             opacity: controlsButton.currentStatus
                      === ControlsButton.Status.Status_Pressed ? 0.1 : 0.0
 
-            Behavior on opacity {
-                NumberAnimation { duration: 100 }
-            }
         }
 
-        Behavior on color {
-            ColorAnimation { duration: 200 }
-        }
-
-        Behavior on border.width {
-            NumberAnimation { duration: 150 }
-        }
-
-        Behavior on border.color {
-            ColorAnimation { duration: 150 }
-        }
     }
 
     contentItem: Item {

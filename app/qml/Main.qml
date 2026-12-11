@@ -13,21 +13,17 @@ ApplicationWindow {
     visible: true
     title: qsTr("MeetPlace")
     property bool lightMode: Application.styleHints.colorScheme === Qt.Light
-    property color reallyDark: "#1f1f1f"
-    property color dark: "#262626"
-    property color reallyLight: "#e7e7e7"
-    property color light: "#e0e0e0"
     property bool isDarkMode: false
     property string previousScreen: "screens/HomeAppWindow.qml"
     property bool returnToMeeting: false
 
     function openSettingsTab(tab) {
         const current = String(screenLoader.source)
-            if (!current.endsWith("SettingsProfile.qml") &&
-                !current.endsWith("SettingsCamera.qml") &&
-                !current.endsWith("SettingsSound.qml")) {
-                window.previousScreen = screenLoader.source
-            }
+        if (!current.endsWith("SettingsProfile.qml") &&
+            !current.endsWith("SettingsCamera.qml") &&
+            !current.endsWith("SettingsSound.qml")) {
+            window.previousScreen = screenLoader.source
+        }
         if (tab === "profile") {
             screenLoader.source = "screens/settings/SettingsProfile.qml"
         } else if (tab === "camera") {
@@ -43,49 +39,54 @@ ApplicationWindow {
         source: "screens/AuthAppWindow.qml"
 
         onItemChanged: {
-            if (item) {
-                if (item.hasOwnProperty("isDarkMode")) {
-                    item.isDarkMode = window.isDarkMode
+            if (!item) return
 
-                    item.isDarkModeChanged.connect(function() {
-                        window.isDarkMode = item.isDarkMode
-                    })
-                }
-                if (item.loginRequested) {
-                    item.loginRequested.connect(function() {
-                        screenLoader.source = "screens/HomeAppWindow.qml"
-                    })
-                }
-                if (item.openSettingsRequested) {
-                    item.openSettingsRequested.connect(function(tab) {
-                        window.returnToMeeting = Boolean(item.isMeetingOpen)
-                        window.openSettingsTab(tab)
-                    })
-                }
+            if (item.hasOwnProperty("isDarkMode")) {
+                item.isDarkMode = window.isDarkMode
+            }
 
-                if (item.tabSelected) {
-                    item.tabSelected.connect(function(tab) {
-                        window.openSettingsTab(tab)
-                    })
-                }
-
-                if (item.backRequested) {
-                    item.backRequested.connect(function() {
-                        screenLoader.source = window.previousScreen
-                    })
-                }
-
-                if (item.hasOwnProperty("isMeetingOpen") && window.returnToMeeting) {
-                    item.isMeetingOpen = true
-                    window.returnToMeeting = false
-                }
+            if (item.loginRequested) {
+                item.loginRequested.connect(function() {
+                    screenLoader.source = "screens/HomeAppWindow.qml"
+                })
+            }
+            if (item.openSettingsRequested) {
+                item.openSettingsRequested.connect(function(tab) {
+                    window.returnToMeeting = Boolean(item.isMeetingOpen)
+                    window.openSettingsTab(tab)
+                })
+            }
+            if (item.tabSelected) {
+                item.tabSelected.connect(function(tab) {
+                    window.openSettingsTab(tab)
+                })
+            }
+            if (item.backRequested) {
+                item.backRequested.connect(function() {
+                    screenLoader.source = window.previousScreen
+                })
+            }
+            if (item.hasOwnProperty("isMeetingOpen") && window.returnToMeeting) {
+                item.isMeetingOpen = true
+                window.returnToMeeting = false
             }
         }
     }
 
-    onIsDarkModeChanged: {
-        if (screenLoader.item && screenLoader.item.hasOwnProperty("isDarkMode")) {
-            screenLoader.item.isDarkMode = window.isDarkMode
+    Binding {
+        target: screenLoader.item
+        property: "isDarkMode"
+        value: window.isDarkMode
+        when: screenLoader.item !== null && screenLoader.item.hasOwnProperty("isDarkMode")
+    }
+
+    Connections {
+        target: screenLoader.item
+        ignoreUnknownSignals: true
+        function onIsDarkModeChanged() {
+            if (screenLoader.item && screenLoader.item.hasOwnProperty("isDarkMode")) {
+                window.isDarkMode = screenLoader.item.isDarkMode
+            }
         }
     }
 

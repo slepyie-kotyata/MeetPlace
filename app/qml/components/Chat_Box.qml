@@ -21,9 +21,6 @@ Rectangle {
     border.width: 1
     border.color: chatBox.currentTokens.colors.subtextColor
 
-    Behavior on color { ColorAnimation { duration: 200 } }
-    Behavior on border.color { ColorAnimation { duration: 200 } }
-
     Text {
         id: placeholder
 

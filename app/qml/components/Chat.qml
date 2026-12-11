@@ -18,8 +18,6 @@ Rectangle {
 
     color: chat.currentTokens.colors.primaryColor
 
-    Behavior on color { ColorAnimation { duration: 200 } }
-
     ListModel {
         id: messagesModel
 

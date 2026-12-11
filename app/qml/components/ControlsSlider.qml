@@ -41,8 +41,6 @@ T.Slider {
                     clip: true
                     color: controlsSlider.currentTokens.colors.subtextColor
 
-                    Behavior on color { ColorAnimation { duration: 150 } }
-
                     Rectangle {
                         id: fill
                         anchors.left: parent.left
@@ -52,7 +50,6 @@ T.Slider {
                         radius: parent.radius
                         color: controlsSlider.currentTokens.colors.primaryColor
 
-                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
                 }
     }
@@ -77,7 +74,6 @@ T.Slider {
                     clip: true
                     color: controlsSlider.currentTokens.colors.primaryColor
 
-                    Behavior on color { ColorAnimation { duration: 150 } }
                 }
     }
 

@@ -32,9 +32,6 @@ Rectangle {
     border.width: Math.max(0.5, contentScale * 0.86)
     radius: Math.min(width, height) * 0.06
 
-    Behavior on color { ColorAnimation { duration: 150 } }
-    Behavior on border.color { ColorAnimation { duration: 150 } }
-
     Item {
         id: contentRoot
 

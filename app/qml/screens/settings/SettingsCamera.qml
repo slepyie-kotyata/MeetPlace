@@ -21,34 +21,34 @@ Rectangle {
     radius: 12
 
     LeftNav {
-            id: leftNav
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            isDarkMode: settingsCamera.isDarkMode
-            currentTab: "camera"
-            onTabSelected: function(tab) {
-                settingsCamera.tabSelected(tab)
-            }
-            onBackRequested: settingsCamera.backRequested()
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsCamera.isDarkMode
+        currentTab: "camera"
+        onTabSelected: function(tab) {
+            settingsCamera.tabSelected(tab)
         }
+        onBackRequested: settingsCamera.backRequested()
+    }
 
     ThemeSwitch {
-            id: themeSwitch
+        id: themeSwitch
 
-            width: 48
-            height: 24
+        width: 48
+        height: 24
 
-            anchors.top: parent.top
-            anchors.topMargin: 20
-            anchors.right: parent.right
-            anchors.rightMargin: 20
+        anchors.top: parent.top
+        anchors.topMargin: 20
+        anchors.right: parent.right
+        anchors.rightMargin: 20
 
-            checked: settingsCamera.isDarkMode
-            onToggled: {
-                settingsCamera.isDarkMode = checked
-            }
+        checked: settingsCamera.isDarkMode
+        onToggled: {
+            settingsCamera.isDarkMode = checked
         }
+    }
 
     CameraPreview {
         id: cameraPreview
@@ -64,6 +64,9 @@ Rectangle {
 
     Select_Field {
         id: cameraDeviceSelector
+
+        z: 10
+        isDarkMode: settingsCamera.isDarkMode
 
         width: 265
 

@@ -21,17 +21,17 @@ Rectangle {
     radius: 12
 
     LeftNav {
-            id: leftNav
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            isDarkMode: settingsSound.isDarkMode
-            currentTab: "sound"
-            onTabSelected: function(tab) {
-                settingsSound.tabSelected(tab)
-            }
-            onBackRequested: settingsSound.backRequested()
+        id: leftNav
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        isDarkMode: settingsSound.isDarkMode
+        currentTab: "sound"
+        onTabSelected: function(tab) {
+            settingsSound.tabSelected(tab)
         }
+        onBackRequested: settingsSound.backRequested()
+    }
 
     ControlsSlider {
         id: outputDeviceVolumeSlider
@@ -55,34 +55,37 @@ Rectangle {
     }
 
     Select_Field {
-        id: outputDeviceSelector
+            id: outputDeviceSelector
 
-        width: 265
+            z: 10
+            isDarkMode: settingsSound.isDarkMode
 
-        anchors.left: parent.left
-        anchors.leftMargin: 282
-        anchors.top: parent.top
-        anchors.topMargin: 275
+            width: 265
 
-        _currentState: Select_Field.State_1.State_1_Default
-        chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
-        currentValue_Type: Select_Field.Value_Type.Value_Type_Default
-        description: "Description"
-        error: "Error"
-        has_Description: false
-        has_Error: false
-        has_Label: true
-        label: qsTr("Динамик")
-        labelColor: settingsSound.currentTokens.colors.textColor
-        labelWidth: 266
-        open: false
-        selectBorderColor: settingsSound.currentTokens.colors.subtextColor
-        selectColor: settingsSound.currentTokens.colors.backgroundColor
-        selectWidth: 265
-        value: qsTr("Выберите динамик")
-        valueColor: settingsSound.currentTokens.colors.textColor
-        valueWidth: 214
-    }
+            anchors.left: parent.left
+            anchors.leftMargin: 282
+            anchors.top: parent.top
+            anchors.topMargin: 275
+
+            _currentState: Select_Field.State_1.State_1_Default
+            chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
+            currentValue_Type: Select_Field.Value_Type.Value_Type_Default
+            description: "Description"
+            error: "Error"
+            has_Description: false
+            has_Error: false
+            has_Label: true
+            label: qsTr("Динамик")
+            labelColor: settingsSound.currentTokens.colors.textColor
+            labelWidth: 266
+            open: false
+            selectBorderColor: settingsSound.currentTokens.colors.subtextColor
+            selectColor: settingsSound.currentTokens.colors.backgroundColor
+            selectWidth: 265
+            value: qsTr("Выберите динамик")
+            valueColor: settingsSound.currentTokens.colors.textColor
+            valueWidth: 214
+        }
 
     MicrophoneTestButton {
         id: microphoneTestButton
@@ -120,51 +123,54 @@ Rectangle {
     }
 
     Select_Field {
-        id: inputDeviceSelector
+            id: inputDeviceSelector
 
-        width: 265
+            z: 10
+            isDarkMode: settingsSound.isDarkMode
 
-        anchors.left: parent.left
-        anchors.leftMargin: 282
-        anchors.top: parent.top
-        anchors.topMargin: 60
+            width: 265
 
-        _currentState: Select_Field.State_1.State_1_Default
-        chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
-        currentValue_Type: Select_Field.Value_Type.Value_Type_Default
-        description: "Description"
-        error: "Error"
-        has_Description: false
-        has_Error: false
-        has_Label: true
-        label: qsTr("Микрофон")
-        labelColor: settingsSound.currentTokens.colors.textColor
-        labelWidth: 266
-        open: false
-        selectBorderColor: settingsSound.currentTokens.colors.subtextColor
-        selectColor: settingsSound.currentTokens.colors.backgroundColor
-        selectWidth: 265
-        value: qsTr("Выберите микрофон")
-        valueColor: settingsSound.currentTokens.colors.textColor
-        valueWidth: 214
-    }
+            anchors.left: parent.left
+            anchors.leftMargin: 282
+            anchors.top: parent.top
+            anchors.topMargin: 60
+
+            _currentState: Select_Field.State_1.State_1_Default
+            chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
+            currentValue_Type: Select_Field.Value_Type.Value_Type_Default
+            description: "Description"
+            error: "Error"
+            has_Description: false
+            has_Error: false
+            has_Label: true
+            label: qsTr("Микрофон")
+            labelColor: settingsSound.currentTokens.colors.textColor
+            labelWidth: 266
+            open: false
+            selectBorderColor: settingsSound.currentTokens.colors.subtextColor
+            selectColor: settingsSound.currentTokens.colors.backgroundColor
+            selectWidth: 265
+            value: qsTr("Выберите микрофон")
+            valueColor: settingsSound.currentTokens.colors.textColor
+            valueWidth: 214
+        }
 
     ThemeSwitch {
-            id: themeSwitch
+        id: themeSwitch
 
-            width: 48
-            height: 24
+        width: 48
+        height: 24
 
-            anchors.top: parent.top
-            anchors.topMargin: 20
-            anchors.right: parent.right
-            anchors.rightMargin: 20
+        anchors.top: parent.top
+        anchors.topMargin: 20
+        anchors.right: parent.right
+        anchors.rightMargin: 20
 
-            checked: settingsSound.isDarkMode
-            onToggled: {
-                settingsSound.isDarkMode = checked
-            }
+        checked: settingsSound.isDarkMode
+        onToggled: {
+            settingsSound.isDarkMode = checked
         }
+    }
 
     Rectangle {
         id: setHeader

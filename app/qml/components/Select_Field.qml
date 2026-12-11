@@ -99,9 +99,6 @@ Rectangle {
         border.width: 1
         border.color: select_Field.currentTokens.colors.borderColor
 
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
-
         Text {
             id: value
 
@@ -171,34 +168,34 @@ Rectangle {
         }
 
         Rectangle {
-            id: options
+                    id: options
 
-            width: parent.width
-            height: 36
-            radius: 8
+                    width: parent.width
+                    height: 36
+                    radius: 8
 
-            anchors.left: parent.left
-            anchors.top: parent.bottom
-            anchors.topMargin: 4
+                    anchors.left: parent.left
+                    anchors.top: parent.bottom
+                    anchors.topMargin: 4
 
-            color: select_Field.currentTokens.colors.panelColor
-            border.width: 1
-            border.color: select_Field.currentTokens.colors.borderColor
-            visible: select_Field.open && select_Field._currentState !== Select_Field.State_1.State_1_Disabled
-            z: 20
+                    color: select_Field.currentTokens.colors.panelColor
+                    border.width: 1
+                    border.color: select_Field.currentTokens.colors.borderColor
+                    visible: select_Field.open && select_Field._currentState !== Select_Field.State_1.State_1_Disabled
+                    z: 20
 
-            Text {
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("Список скоро появится")
-                font.family: "Inter"
-                font.pixelSize: 14
-                color: select_Field.currentTokens.colors.subtextColor
-                elide: Text.ElideRight
-            }
-        }
+                    Text {
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        verticalAlignment: Text.AlignVCenter
+                        text: qsTr("Список скоро появится")
+                        font.family: "Inter"
+                        font.pixelSize: 14
+                        color: select_Field.currentTokens.colors.subtextColor
+                        elide: Text.ElideRight
+                    }
+                }
     }
 
     Text {
@@ -231,12 +228,7 @@ Rectangle {
             when: select_Field._currentState === Select_Field.State_1.State_1_Default
 
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.textColor
-                description.color: select_Field.currentTokens.colors.subtextColor
                 error.visible: false
-                label.color: select_Field.currentTokens.colors.textColor
-                select.border.color: select_Field.currentTokens.colors.borderColor
-                select.color: select_Field.currentTokens.colors.backgroundColor
                 select_Field.height: 70
             }
         },
@@ -245,12 +237,7 @@ Rectangle {
             when: select_Field._currentState === Select_Field.State_1.State_1_Error
 
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.textColor
-                description.color: select_Field.currentTokens.colors.subtextColor
                 error.visible: select_Field.has_Error
-                label.color: select_Field.currentTokens.colors.textColor
-                select.border.color: select_Field.currentTokens.colors.dangerColor
-                select.color: select_Field.currentTokens.colors.backgroundColor
                 select_Field.height: 100
             }
         },
@@ -259,13 +246,8 @@ Rectangle {
             when: select_Field._currentState === Select_Field.State_1.State_1_Disabled
 
             PropertyChanges {
-                chevron_down.icon_ShapePath0StrokeColor: select_Field.currentTokens.colors.subtextColor
-                description.color: select_Field.currentTokens.colors.subtextColor
                 error.visible: false
-                label.color: select_Field.currentTokens.colors.subtextColor
                 options.visible: false
-                select.border.color: select_Field.currentTokens.colors.borderColor
-                select.color: select_Field.currentTokens.colors.panelColor
                 select_Field.height: 70
             }
         }

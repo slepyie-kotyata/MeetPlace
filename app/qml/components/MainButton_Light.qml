@@ -41,10 +41,6 @@ T.Button {
                     opacity: buttonRoot.status_1 === MainButton_Light.Status.Status_Pressed ? 0.1 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 100 } }
                 }
-
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on border.width { NumberAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
     }
 
     contentItem: Item {
@@ -65,9 +61,6 @@ T.Button {
             text: buttonRoot.labelText
             wrapMode: Text.NoWrap
 
-            Behavior on color {
-                ColorAnimation { duration: 200 }
-            }
         }
     }
     states: [

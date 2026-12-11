@@ -17,7 +17,6 @@ Rectangle {
     clip: true
 
     color: currentTokens.colors.subtextColor
-    Behavior on color { ColorAnimation { duration: 200 } }
 
     Text {
         id: element

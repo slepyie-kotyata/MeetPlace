@@ -18,8 +18,6 @@ Rectangle {
 
     color: currentTokens.colors.backgroundColor
 
-    Behavior on color { ColorAnimation { duration: 200 } }
-
     Rectangle {
         id: authCard
 
@@ -30,8 +28,6 @@ Rectangle {
 
         color: currentTokens.colors.panelColor
         radius: 12
-
-        Behavior on color { ColorAnimation { duration: 200 } }
 
         MainButton_Light {
             id: loginButton

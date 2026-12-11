@@ -27,9 +27,6 @@ Rectangle {
     border.width: 1
     border.color: leftNav.currentTokens.colors.borderColor
 
-    Behavior on color { ColorAnimation { duration: 200 } }
-    Behavior on border.color { ColorAnimation { duration: 200 } }
-
     Rectangle {
         id: backButton
         width: 28

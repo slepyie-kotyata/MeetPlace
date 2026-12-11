@@ -18,7 +18,6 @@ Rectangle {
     clip: true
 
     color: currentTokens.colors.primaryColor
-    Behavior on color { ColorAnimation { duration: 150 } }
 
 
     Text {
