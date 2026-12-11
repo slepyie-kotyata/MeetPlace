@@ -21,10 +21,10 @@ type User struct {
 
 func seedTestUsers(db *gorm.DB) error {
 	testUsers := []User{
-		{Id: "user1", UserName: "TestUser1", Password: "abcd1"},
-		{Id: "user2", UserName: "TestUser2", Password: "abcd2"},
-		{Id: "user3", UserName: "TestUser3", Password: "abcd3"},
-		{Id: "user4", UserName: "TestUser4", Password: "abcd4"},
+		{Id: "user1", Email: "testuser1@test.com", UserName: "TestUser1", Password: "abcd1"},
+		{Id: "user2", Email: "testuser2@test.com", UserName: "TestUser2", Password: "abcd2"},
+		{Id: "user3", Email: "testuser3@test.com", UserName: "TestUser3", Password: "abcd3"},
+		{Id: "user4", Email: "testuser4@test.com", UserName: "TestUser4", Password: "abcd4"},
 	}
 
 	for i := range testUsers {
