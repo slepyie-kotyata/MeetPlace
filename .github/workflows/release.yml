@@ -1,11 +1,15 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag pointing to the current main commit
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.event.release.tag_name }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 permissions:
@@ -14,19 +18,24 @@ permissions:
 jobs:
   verify:
     name: Verify release target
-    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.target.outputs.sha }}
     steps:
+      - name: Require main workflow
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Release workflow must be run from main" >&2
+          exit 1
+
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Validate main and release version
         id: target
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           release_sha=$(git rev-parse HEAD)
@@ -75,7 +84,7 @@ jobs:
         id: project
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
           test -n "$version"
@@ -129,8 +138,44 @@ jobs:
           "$linuxdeployqt" package/appMeetPlace -qmldir=app/qml -no-translations -unsupported-allow-new-glibc
           tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
 
-      - name: Upload release asset
-        uses: softprops/action-gh-release@v2
+      - name: Upload package for publication
+        uses: actions/upload-artifact@v4
         with:
-          files: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
-          fail_on_unmatched_files: true
+          name: package-${{ matrix.os }}
+          path: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [verify, ci, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+
+      - name: Recheck release target
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git fetch --no-tags origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$VERIFIED_SHA"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$VERIFIED_SHA"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Create release with verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" packages/* --verify-tag --title "$RELEASE_TAG" --generate-notes
