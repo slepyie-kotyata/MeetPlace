@@ -1,12 +1,12 @@
 #ifndef AUDIOMANAGER_H
 #define AUDIOMANAGER_H
 
-#include <QObject>
-#include <QVariantList>
-#include <QMediaDevices>
 #include <QAudioDevice>
 #include <QAudioSource>
+#include <QMediaDevices>
+#include <QObject>
 #include <QTimer>
+#include <QVariantList>
 
 #include <functional>
 
@@ -19,7 +19,7 @@ class AudioManager : public QObject {
     Q_PROPERTY(bool metering READ metering NOTIFY meteringChanged)
     Q_PROPERTY(float inputLevel READ inputLevel NOTIFY inputLevelChanged)
 
-public:
+  public:
     explicit AudioManager(QObject *parent = nullptr);
     ~AudioManager() override;
 
@@ -33,7 +33,7 @@ public:
     Q_INVOKABLE void startMeter();
     Q_INVOKABLE void stopMeter();
 
-public slots:
+  public slots:
     void selectInput(const QString &deviceId);
     void selectOutput(const QString &deviceId);
     // хэндшейк с CallController:
@@ -41,7 +41,7 @@ public slots:
     // AudioManager::micStateChanged -> CallController::micToggleConfirmed
     void onMicToggleRequested(bool enable);
 
-signals:
+  signals:
     void audioInputsChanged();
     void audioOutputsChanged();
     void selectedInputChanged();
@@ -51,10 +51,10 @@ signals:
     void micStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 
-private slots:
+  private slots:
     void handleInputsChanged();
 
-private:
+  private:
     Qt::PermissionStatus ensureMicPermission(const std::function<void()> &onGrantedAsync);
     void resumeMicEnable();
     bool openInput();
