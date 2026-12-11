@@ -1,16 +1,14 @@
 #include "SignalClient.h"
-#include <QObject>
 #include <QJsonObject>
+#include <QObject>
 #include <qlogging.h>
 
-SignalClient::SignalClient(QObject *parent) : QObject(parent){
-    connect(&p_webSocket, &QWebSocket::connected, this, [this](){
-        qDebug() << "connected to socket";
-    });
+SignalClient::SignalClient(QObject *parent) : QObject(parent) {
+    connect(&p_webSocket, &QWebSocket::connected, this, [this]() { qDebug() << "connected to socket"; });
     connect(&p_webSocket, &QWebSocket::disconnected, this, &SignalClient::socketDisconnected);
     connect(&p_webSocket, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        emit socketError(p_webSocket.errorString()); //отправляем CallController
-    }); //реакция на ошибку, парсить json не надо, используем лямбду-функцию
+        emit socketError(p_webSocket.errorString()); // отправляем CallController
+    }); // реакция на ошибку, парсить json не надо, используем лямбду-функцию
     connect(&p_webSocket, &QWebSocket::textMessageReceived, this, &SignalClient::onMessageReceived);
 };
 

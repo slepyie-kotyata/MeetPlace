@@ -2,11 +2,10 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 
-#include "media/LocalCameraManager.h"
 #include "media/AudioManager.h"
+#include "media/LocalCameraManager.h"
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
 
     LocalCameraManager cameraManager;

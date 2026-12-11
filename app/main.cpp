@@ -1,13 +1,12 @@
 #include <QGuiApplication>
-#include <QQmlContext>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QtQml/qqml.h>
 
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
 
     QGuiApplication app(argc, argv);
@@ -19,10 +18,7 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     QObject::connect(
-        &engine,
-        &QQmlApplicationEngine::objectCreationFailed,
-        &app,
-        []() { QCoreApplication::exit(-1); },
+        &engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
     engine.loadFromModule("MeetPlace", "Main");
 

@@ -2,13 +2,11 @@
 
 #include "models/PeerModel.h"
 
-class PeerModelTest : public QObject
-{
+class PeerModelTest : public QObject {
     Q_OBJECT
 
-private slots:
-    void addPeerExposesRoles()
-    {
+  private slots:
+    void addPeerExposesRoles() {
         PeerModel model;
         QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
 
@@ -23,8 +21,7 @@ private slots:
         QCOMPARE(model.data(peer, PeerModel::CameraRole).toBool(), false);
     }
 
-    void duplicatePeerIsIgnored()
-    {
+    void duplicatePeerIsIgnored() {
         PeerModel model;
         QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
 
@@ -35,8 +32,7 @@ private slots:
         QCOMPARE(inserted.count(), 1);
     }
 
-    void mediaChangesEmitDataChanged()
-    {
+    void mediaChangesEmitDataChanged() {
         PeerModel model;
         model.addPeer(QStringLiteral("peer-1"), QStringLiteral("Alice"));
         QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
@@ -49,8 +45,7 @@ private slots:
         QCOMPARE(model.data(model.index(0), PeerModel::CameraRole).toBool(), true);
     }
 
-    void removePeerUpdatesRows()
-    {
+    void removePeerUpdatesRows() {
         PeerModel model;
         model.addPeer(QStringLiteral("peer-1"), QStringLiteral("Alice"));
         QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);

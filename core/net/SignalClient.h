@@ -5,19 +5,21 @@
 
 class SignalClient : public QObject {
     Q_OBJECT
-signals:
+  signals:
     void socketConnected();
     void socketDisconnected();
     void socketError(const QString &errorString);
     void messageReceived(const QJsonObject &message);
-public:
+
+  public:
     SignalClient(QObject *parent = nullptr);
     void connectToServer(const QUrl &url);
     void disconnectFromServer();
     void sendJson(const QJsonObject &json);
-private slots:
+  private slots:
     void onMessageReceived(const QString &message);
-private:
+
+  private:
     QWebSocket p_webSocket;
 };
 #endif

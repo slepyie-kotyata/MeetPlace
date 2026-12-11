@@ -1,8 +1,7 @@
 #include "PeerModel.h"
 #include <qtmetamacros.h>
 
-PeerModel::PeerModel(QObject *parent)
-    : QAbstractListModel(parent) {};
+PeerModel::PeerModel(QObject *parent) : QAbstractListModel(parent) {};
 
 int PeerModel::rowCount(const QModelIndex &parent) const {
     if (parent.isValid()) {
@@ -18,16 +17,16 @@ QVariant PeerModel::data(const QModelIndex &index, int role) const {
     const Peer &peer = peers.at(index.row());
 
     switch (role) {
-        case PeerIdRole:
-            return peer.peerId;
-        case NameRole:
-            return peer.name;
-        case MicRole:
-            return peer.isMicOn;
-        case CameraRole:
-            return peer.isCameraOn;
-        default:
-            return QVariant();
+    case PeerIdRole:
+        return peer.peerId;
+    case NameRole:
+        return peer.name;
+    case MicRole:
+        return peer.isMicOn;
+    case CameraRole:
+        return peer.isCameraOn;
+    default:
+        return QVariant();
     }
 };
 
