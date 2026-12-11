@@ -5,6 +5,8 @@ project(MeetPlace
     LANGUAGES C CXX
 )
 
+include(CTest)
+
 # Project configuration
 
 set(CMAKE_CXX_STANDARD 20)
@@ -97,6 +99,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/importedcontent/CMakeLists.txt")
 endif()
 
 add_subdirectory(core)
+
+if(BUILD_TESTING)
+    find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
+    add_subdirectory(tests/unit)
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/media-sandbox/CMakeLists.txt")
     add_subdirectory(tests/media-sandbox)
