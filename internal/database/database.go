@@ -8,6 +8,12 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+type User struct {
+	Id       string `gorm:"primaryKey"`
+	UserName string `gorm:"column:username;not null"`
+	Password string `gorm:"not null"`
+}
+
 type Database struct {
 	dbConn *gorm.DB
 }
@@ -35,7 +41,7 @@ func NewDatabase() (*Database, error) {
 	if err := db.AutoMigrate(&User{}); err != nil {
 		return nil, err
 	}
-	
+
 	if err := seedTestUsers(db); err != nil {
 		return nil, err
 	}
@@ -43,12 +49,6 @@ func NewDatabase() (*Database, error) {
 	return &Database{
 		dbConn: db,
 	}, nil
-}
-
-type User struct {
-	Id       string `gorm:"primaryKey"`
-	UserName string `gorm:"column:username;not null"`
-	Password string `gorm:"not null"`
 }
 
 func (d *Database) GetUserName(ctx context.Context, userId string) (string, error) {
