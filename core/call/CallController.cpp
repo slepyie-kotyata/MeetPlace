@@ -32,11 +32,15 @@ CallController::CallController(QObject *parent)
     : QObject(parent), connState(Idle), micEnabled(false), cameraEnabled(false) {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
-    peerModel = new PeerModel(this);
-    
-    connect(sigClient, &SignalClient::socketDisconnected, this, [this]() { setState(Idle); });
+    peerManager = new PeerManager(this);
+        
+    connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
+    connect(peerManager, &PeerManager::localDescriptionReady, this, &CallController::handleLocalDescriptionReady);
+    connect(peerManager, &PeerManager::localIceCandidateReady, this, &CallController::handleLocalIceCandidateReady);
+    connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);  
+    connect(peerManager, &PeerManager::peerError, this, &CallController::handlePeerError);
 };
 
 void CallController::handleMessage(const QJsonObject &message) {
@@ -48,30 +52,31 @@ void CallController::handleMessage(const QJsonObject &message) {
 
     MessageType type = typeMap.value(typeStr, MessageType::Unknown);
     switch (type) {
-        // сейчас при сообщении joined не передаются статус камеры и микрофона, возможны проблемы
-
     case MessageType::Joined: {
-        this->handleJoined(id, name, message);
+        handleJoined(message);
         break;
     }
     case MessageType::PeerJoined:
-        this->handlePeerJoined(id, name, message);
+        handlePeerJoined(id, name, message);
         break;
     case MessageType::PeerLeft:
-        this->handlePeerLeft(id, name, message);
+        handlePeerLeft(id, message);
         break;
     case MessageType::StateChanged: {
-        this->handleStateChanged(id, name, message);
+        handleStateChanged(id, name, message);
         break;
     }
     case MessageType::Offer:
+        handleOffer(id, message);
         break;
     case MessageType::Answer:
+        handleAnswer(id, message);
         break;
     case MessageType::Ice:
+        handleIce(id, message);
         break;
     case MessageType::Error: {
-        this->handleServerError(message);
+        handleServerError(message);
         break;
     }
     case MessageType::Unknown:
@@ -83,7 +88,7 @@ void CallController::handleMessage(const QJsonObject &message) {
 };
 
 // КОНТРОЛЛЕРЫ
-void CallController::handleJoined(const QString &peerId, const QString &name, const QJsonObject &message) {
+void CallController::handleJoined(const QJsonObject &message) {
     setState(JoinedRoom);
     QJsonArray peers = message.value("peers").toArray();
     if (!peers.isEmpty()) {
@@ -92,21 +97,25 @@ void CallController::handleJoined(const QString &peerId, const QString &name, co
                 continue;
             }
             QJsonObject peer = value.toObject();
-            QString peerId = peer.value("peerId").toString();
+            QString peerId = peer.value("peer_id").toString();
             QString peerName = peer.value("name").toString();
+            createPeerForParticipant(peerId, true);
             peerModel->addPeer(peerId, peerName);
         }
     }
 };
 
 void CallController::handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message) {
-    peerModel->addPeer(id, name);
-    emit peerJoined(id, name);
+    peerModel->addPeer(peerId, name);
+    createPeerForParticipant(peerId, false);
+    emit peerJoined(peerId, name);
 };
 
-void CallController::handlePeerLeft(const QString &peerId, const QString &name, const QJsonObject &message) {
-    peerModel->removePeer(id);
-    emit peerLeft(id);
+void CallController::handlePeerLeft(const QString &peerId, const QJsonObject &message) {
+    peerManager->removePeer(peerId);
+    peerStates.remove(peerId);
+    peerModel->removePeer(peerId);
+    emit peerLeft(peerId);
 };
 
 void CallController::handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message) {
@@ -119,6 +128,51 @@ void CallController::handleStateChanged(const QString &peerId, const QString &na
     if (media == "audio") {
         peerModel->setPeerMic(id, isEnabled);
     }
+};
+
+void CallController::handleOffer(const QString &peerId, const QJsonObject &message) {
+    const QString sdp = message.value("sdp").toString();
+    if (peerId.isEmpty() || sdp.isEmpty()) {
+        qWarning() << "Received invalid offer";
+        return;
+    }
+    
+    if (!createPeerForParticipant(peerId, false)) {
+        qWarning() << "Failed to create peer for offer:" << peerId;
+        return;
+    }
+    peerManager->handleOffer(peerId, sdp);
+};
+
+void CallController::handleAnswer(const QString &peerId, const QJsonObject &message) {
+    const QString sdp = message.value("sdp").toString();
+
+    if (peerId.isEmpty() || sdp.isEmpty()) {
+        qWarning() << "Received invalid answer";
+        return;
+    }
+
+    if (!peerStates.contains(peerId)) {
+        qWarning() << "Received answer from unknown peer:" << peerId;
+        return;
+    }
+    peerManager->handleAnswer(peerId, sdp);
+};
+
+void CallController::handleIce(const QString &peerId, const QJsonObject &message) {
+    const QString candidate = message.value("candidate").toString();
+    const QString sdpMid = message.value("sdp_mid").toString();
+
+    if (peerId.isEmpty() || candidate.isEmpty()) {
+        qWarning() << "Received invalid ICE candidate";
+        return;
+    }
+
+    if (!createPeerForParticipant(peerId, false)) {
+        qWarning() << "Failed to create peer for ICE:" << peerId;
+        return;
+    }
+    peerManager->handleIce(peerId, candidate, sdpMid);
 };
 
 void CallController::handleServerError(const QJsonObject &message) {
@@ -157,7 +211,6 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
     auto connection = peerManager->createPeer(peerId);
     if (!connection) {
         peerStates[peerId] = "failed";
-        updateConnectionState();
         return false;
     }
 
@@ -165,9 +218,38 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
     if (initiateOffer) {
         peerManager->createOffer(peerId);
     }
-    updateConnectionState();
     return true;
 };
+
+void CallController::handlePeerStateChanged(const QString &peerId, const QString &state) {
+    peerStates[peerId] = state;
+    qDebug() << "Peer state changed:" << peerId << state;
+};
+
+void CallController::handlePeerError(const QString &peerId, const QString &message) {
+    peerStates[peerId] = "failed";
+    emit errorOccurred(
+        "peer_error",
+        QString("Peer %1: %2").arg(peerId, message)
+    );
+};
+
+void CallController::handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid) {
+    // if (!roomJoined) { return; }
+    QJsonObject message;
+    message["type"] = "ice";
+    message["candidate"] = candidate;
+    message["sdp_mid"] = sdpMid;
+    sendPeerMessage(peerId, message);
+};
+
+void CallController::handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp) {
+    // if (!roomJoined) { return; }
+    QJsonObject message;
+    message["type"] = type;
+    message["sdp"] = sdp;
+    sendPeerMessage(peerId, message);
+}
 
 void CallController::clearPeerConnections() {
     const auto peerIds = peerStates.keys();

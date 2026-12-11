@@ -97,6 +97,7 @@ void PeerManager::setupCallbacks(const QString &peerId, const std::shared_ptr<rt
                 if (!isCurrentPeer(peerId, weakConnection)) {
                     return;
                 }
+                
                 emit peerStateChanged(peerId, stateStr);
             },
             Qt::QueuedConnection);

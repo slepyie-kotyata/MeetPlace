@@ -9,9 +9,6 @@
 #include <qobject.h>
 #include <qtmetamacros.h>
 
-// Q_PROPERTY: state (Idle/Connecting/Connected/Error), roomJoined(я пока хз зачем оно), muted, cameraOn, screenSharing
-// возможно вынести типы ошибок в отдельную структуру
-
 class CallController : public QObject {
     Q_OBJECT
     enum ConnState {
@@ -40,7 +37,6 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
-
   public:
     CallController(QObject *parent = nullptr);
     ConnState getState() const;
@@ -55,8 +51,11 @@ class CallController : public QObject {
     void cameraToggleConfirmed(bool enable);
     void mediaError(const QString code, const QString msg);
   private slots:
+    //для WebSockets
     void handleMessage(const QJsonObject &message);
+    void handleSocketDisconnected();
     void handleError(const QString &errorStr);
+    // для WebRTC
     void handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp);
     void handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid);
     void handlePeerStateChanged(const QString &peerId, const QString &state);
@@ -72,22 +71,19 @@ class CallController : public QObject {
     QHash<QString, QString> peerStates;
 
     //контроллеры
-    void handleJoined(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handleJoined(const QJsonObject &message);
     void handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message);
-    void handlePeerLeft(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handlePeerLeft(const QString &peerId, const QJsonObject &message);
     void handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message);
-    void handleOffer(const QString &peerId, const QString &name, const QJsonObject &message);
-    void handleAnswer(const QString &peerId, const QString &name, const QJsonObject &message);
-    void handleIce(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handleOffer(const QString &peerId, const QJsonObject &message);
+    void handleAnswer(const QString &peerId, const QJsonObject &message);
+    void handleIce(const QString &peerId, const QJsonObject &message);
     void handleServerError(const QJsonObject &message);
-
     // взаимодействие с PeerManager
     bool createPeerForParticipant(const QString &peerId, bool initiateOffer);
     void sendPeerMessage(const QString &to, const QJsonObject &message);
     void clearPeerConnections();
-
     // статус
-    void updateConnectionState();
     void setState(ConnState state);
 };
 #endif
