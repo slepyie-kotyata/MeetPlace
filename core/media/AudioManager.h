@@ -18,6 +18,7 @@ class AudioManager : public QObject {
     Q_PROPERTY(QString selectedOutputId READ selectedOutputId WRITE selectOutput NOTIFY selectedOutputChanged)
     Q_PROPERTY(bool metering READ metering NOTIFY meteringChanged)
     Q_PROPERTY(float inputLevel READ inputLevel NOTIFY inputLevelChanged)
+    Q_PROPERTY(float inputVolume READ inputVolume WRITE setInputVolume NOTIFY inputVolumeChanged)
 
   public:
     explicit AudioManager(QObject *parent = nullptr);
@@ -29,6 +30,8 @@ class AudioManager : public QObject {
     QString selectedOutputId() const;
     bool metering() const;
     float inputLevel() const;
+    float inputVolume() const;
+    void setInputVolume(float volume);
 
     Q_INVOKABLE void startMeter();
     Q_INVOKABLE void stopMeter();
@@ -48,6 +51,7 @@ class AudioManager : public QObject {
     void selectedOutputChanged();
     void meteringChanged();
     void inputLevelChanged(float level);
+    void inputVolumeChanged();
     void micStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 
@@ -72,8 +76,10 @@ class AudioManager : public QObject {
     QVariantList m_inputs;
     QVariantList m_outputs;
     float m_level = 0.0f;
+    float m_inputVolume = 1.0f;
     bool m_metering = false;
     bool m_awaitingMicPermission = false; // toggle(true) ждёт ответа на requestPermission
+    unsigned int m_meterRequestGeneration = 0;
 };
 
 #endif // AUDIOMANAGER_H

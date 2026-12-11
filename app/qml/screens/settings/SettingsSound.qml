@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls
+import MeetPlace.Core
 import "../../components"
 import "../../theme/DesignTokens" as Tokens
 
@@ -6,10 +8,17 @@ Rectangle {
     id: settingsSound
 
     property bool isDarkMode: false
+    property string mediaError: ""
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal tabSelected(string tab)
     signal backRequested()
+
+    Component.onDestruction: AudioManager.stopMeter()
+    Connections {
+        target: AudioManager
+        function onMediaErrorOccurred(code, message) { settingsSound.mediaError = message }
+    }
 
     height: 700
     width: 900
@@ -82,7 +91,13 @@ Rectangle {
             selectBorderColor: settingsSound.currentTokens.colors.subtextColor
             selectColor: settingsSound.currentTokens.colors.backgroundColor
             selectWidth: 265
-            value: qsTr("Выберите динамик")
+            items: AudioManager.audioOutputs
+            itemsEnabled: true
+            value: {
+                const device = items.find(d => d.id === AudioManager.selectedOutputId) || items.find(d => d.isDefault)
+                return device ? device.name : qsTr("Динамики не найдены")
+            }
+            onSelected: function(index) { AudioManager.selectOutput(items[index].id) }
             valueColor: settingsSound.currentTokens.colors.textColor
             valueWidth: 214
         }
@@ -96,9 +111,14 @@ Rectangle {
         anchors.topMargin: 208
 
         clip: true
-        currentProperty_1: MicrophoneTestButton.Property_1.Property_1_Active
+        currentProperty_1: AudioManager.metering ? MicrophoneTestButton.Property_1.Property_1_Active : MicrophoneTestButton.Property_1.Property_1_Default
 
         isDarkMode: settingsSound.isDarkMode
+        onClicked: {
+            settingsSound.mediaError = ""
+            if (AudioManager.metering) AudioManager.stopMeter()
+            else AudioManager.startMeter()
+        }
     }
 
     ControlsSlider {
@@ -110,7 +130,8 @@ Rectangle {
         height: 24.84
         width: 265
 
-        enabled: true
+        value: AudioManager.inputVolume
+        onMoved: AudioManager.inputVolume = value
         grooveHeight: 8.28
         grooveRadius: 8.28
         grooveWidth: 265
@@ -150,10 +171,31 @@ Rectangle {
             selectBorderColor: settingsSound.currentTokens.colors.subtextColor
             selectColor: settingsSound.currentTokens.colors.backgroundColor
             selectWidth: 265
-            value: qsTr("Выберите микрофон")
+            items: AudioManager.audioInputs
+            itemsEnabled: true
+            value: {
+                const device = items.find(d => d.id === AudioManager.selectedInputId) || items.find(d => d.isDefault)
+                return device ? device.name : qsTr("Микрофоны не найдены")
+            }
+            onSelected: function(index) { AudioManager.selectInput(items[index].id) }
             valueColor: settingsSound.currentTokens.colors.textColor
             valueWidth: 214
         }
+
+    ProgressBar {
+        x: 282
+        y: 186
+        width: 265
+        value: AudioManager.inputLevel
+    }
+    Text {
+        x: 282
+        y: 245
+        width: 265
+        text: settingsSound.mediaError
+        color: settingsSound.currentTokens.colors.dangerColor
+        wrapMode: Text.Wrap
+    }
 
     ThemeSwitch {
         id: themeSwitch

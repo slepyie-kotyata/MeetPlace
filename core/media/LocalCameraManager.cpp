@@ -26,6 +26,10 @@ bool LocalCameraManager::active() const {
     return m_active;
 }
 
+QString LocalCameraManager::selectedCameraId() const {
+    return m_lastDeviceId;
+}
+
 QVideoSink *LocalCameraManager::videoSink() const {
     return m_session->videoSink();
 }
@@ -42,7 +46,6 @@ void LocalCameraManager::setVideoSink(QVideoSink *sink) {
     if (sink) {
         connect(sink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
             if (frame.isValid()) {
-                qDebug() << "frame:" << frame.width() << "x" << frame.height() << "fmt:" << frame.pixelFormat();
                 emit frameArrived(frame.width(), frame.height(), int(frame.pixelFormat()));
             }
         });
@@ -51,11 +54,15 @@ void LocalCameraManager::setVideoSink(QVideoSink *sink) {
 }
 
 void LocalCameraManager::start(const QString &deviceId) {
+    const auto generation = ++m_requestGeneration;
     QCameraPermission cameraPermission;
 
     switch (qGuiApp->checkPermission(cameraPermission)) {
     case Qt::PermissionStatus::Undetermined:
-        qGuiApp->requestPermission(cameraPermission, this, [this, deviceId] { start(deviceId); });
+        qGuiApp->requestPermission(cameraPermission, this, [this, deviceId, generation] {
+            if (generation == m_requestGeneration)
+                start(deviceId);
+        });
         return;
     case Qt::PermissionStatus::Denied:
         qWarning() << "Camera permission denied — check System Settings → Privacy → Camera";
@@ -89,6 +96,7 @@ bool LocalCameraManager::openCamera(const QString &deviceId) {
 
     m_active = true;
     m_lastDeviceId = QString::fromUtf8(device.id());
+    emit selectedCameraChanged();
     emit activeChanged();
     qDebug() << "Camera started:" << device.description()
              << "default format:" << m_camera->cameraFormat().pixelFormat();
@@ -146,6 +154,7 @@ void LocalCameraManager::handleVideoInputsChanged() {
 }
 
 void LocalCameraManager::stop() {
+    ++m_requestGeneration;
     if (!m_camera)
         return;
     m_camera->stop();
@@ -163,7 +172,7 @@ void LocalCameraManager::refreshCameraList() {
     m_cameras.reserve(inputs.size());
     for (const QCameraDevice &d : inputs) {
         m_cameras.append(QVariantMap{
-            {"id", d.id()},
+            {"id", QString::fromUtf8(d.id())},
             {"name", d.description()},
         });
     }
