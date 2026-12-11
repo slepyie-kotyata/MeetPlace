@@ -13,6 +13,7 @@ class LocalCameraManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList cameras READ cameras NOTIFY camerasChanged)
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(QString selectedCameraId READ selectedCameraId NOTIFY selectedCameraChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
 
   public:
@@ -21,6 +22,7 @@ class LocalCameraManager : public QObject {
 
     QVariantList cameras() const;
     bool active() const;
+    QString selectedCameraId() const;
     QVideoSink *videoSink() const;
 
     Q_INVOKABLE void start(const QString &deviceId = {});
@@ -36,6 +38,7 @@ class LocalCameraManager : public QObject {
   signals:
     void camerasChanged();
     void activeChanged();
+    void selectedCameraChanged();
     void videoSinkChanged();
     void frameArrived(int width, int height, int pixelFormat);
     void cameraStateChanged(bool enabled);
@@ -55,6 +58,7 @@ class LocalCameraManager : public QObject {
     QVariantList m_cameras;
     bool m_active = false;
     QString m_lastDeviceId; // последняя успешно открытая камера (для toggle)
+    unsigned int m_requestGeneration = 0;
 };
 
 #endif // LOCALCAMERAMANAGER_H

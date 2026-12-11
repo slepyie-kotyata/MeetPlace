@@ -30,6 +30,9 @@ Rectangle {
     property string label: "Label"
     property bool open: false
     property string value: "Value"
+    property var items: []
+    property bool itemsEnabled: false
+    signal selected(int index)
 
     signal clicked()
 
@@ -171,7 +174,7 @@ Rectangle {
                     id: options
 
                     width: parent.width
-                    height: 36
+                    height: Math.min(180, Math.max(36, list.contentHeight))
                     radius: 8
 
                     anchors.left: parent.left
@@ -184,16 +187,47 @@ Rectangle {
                     visible: select_Field.open && select_Field._currentState !== Select_Field.State_1.State_1_Disabled
                     z: 20
 
+                    ListView {
+                        id: list
+                        anchors.fill: parent
+                        clip: true
+                        visible: select_Field.itemsEnabled
+                        model: select_Field.items
+                        delegate: Item {
+                            required property var modelData
+                            required property int index
+                            width: list.width
+                            height: 36
+                            Text {
+                                anchors.fill: parent
+                                anchors.leftMargin: 16
+                                anchors.rightMargin: 16
+                                verticalAlignment: Text.AlignVCenter
+                                text: modelData.name
+                                font.family: "Inter"
+                                font.pixelSize: 14
+                                color: select_Field.currentTokens.colors.textColor
+                                elide: Text.ElideRight
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    select_Field.open = false
+                                    select_Field.selected(index)
+                                }
+                            }
+                        }
+                    }
                     Text {
                         anchors.fill: parent
                         anchors.leftMargin: 16
-                        anchors.rightMargin: 16
                         verticalAlignment: Text.AlignVCenter
-                        text: qsTr("Список скоро появится")
+                        visible: !select_Field.itemsEnabled || select_Field.items.length === 0
+                        text: select_Field.itemsEnabled ? qsTr("Устройства не найдены") : qsTr("Список скоро появится")
                         font.family: "Inter"
                         font.pixelSize: 14
                         color: select_Field.currentTokens.colors.subtextColor
-                        elide: Text.ElideRight
                     }
                 }
     }

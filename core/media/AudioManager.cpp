@@ -49,8 +49,12 @@ void AudioManager::selectOutput(const QString &deviceId) {
 void AudioManager::startMeter() {
     if (m_metering)
         stopMeter();
+    const auto generation = ++m_meterRequestGeneration;
 
-    switch (ensureMicPermission([this] { startMeter(); })) {
+    switch (ensureMicPermission([this, generation] {
+        if (generation == m_meterRequestGeneration)
+            startMeter();
+    })) {
     case Qt::PermissionStatus::Granted:
         openInput();
         return;
@@ -65,7 +69,12 @@ Qt::PermissionStatus AudioManager::ensureMicPermission(const std::function<void(
     QMicrophonePermission micPermission;
     switch (qGuiApp->checkPermission(micPermission)) {
     case Qt::PermissionStatus::Undetermined:
-        qGuiApp->requestPermission(micPermission, this, onGrantedAsync);
+        qGuiApp->requestPermission(micPermission, this, [this, onGrantedAsync] {
+            if (qGuiApp->checkPermission(QMicrophonePermission{}) == Qt::PermissionStatus::Granted)
+                onGrantedAsync();
+            else
+                emit mediaErrorOccurred(QStringLiteral("permission-denied"), QStringLiteral("Нет доступа к микрофону"));
+        });
         return Qt::PermissionStatus::Undetermined;
     case Qt::PermissionStatus::Denied:
         qWarning() << "Microphone permission denied";
@@ -101,6 +110,7 @@ bool AudioManager::openInput() {
              << "fmt:" << fmt.sampleFormat();
 
     m_source = new QAudioSource(m_inputDevice, fmt, this);
+    m_source->setVolume(m_inputVolume);
     m_io = m_source->start();
     if (!m_io) {
         qWarning() << "Failed to start audio input";
@@ -125,6 +135,10 @@ void AudioManager::closeInput() {
     m_source->deleteLater();
     m_source = nullptr;
     m_metering = false;
+    if (m_level != 0.0f) {
+        m_level = 0.0f;
+        emit inputLevelChanged(m_level);
+    }
     emit meteringChanged();
 }
 
@@ -217,6 +231,7 @@ void AudioManager::processSamples(const void *data, qsizetype bytes) {
 }
 
 void AudioManager::stopMeter() {
+    ++m_meterRequestGeneration;
     closeInput();
 }
 
@@ -244,6 +259,20 @@ bool AudioManager::metering() const {
 }
 float AudioManager::inputLevel() const {
     return m_level;
+}
+
+float AudioManager::inputVolume() const {
+    return m_inputVolume;
+}
+
+void AudioManager::setInputVolume(float volume) {
+    volume = qBound(0.0f, volume, 1.0f);
+    if (qFuzzyCompare(m_inputVolume, volume))
+        return;
+    m_inputVolume = volume;
+    if (m_source)
+        m_source->setVolume(volume);
+    emit inputVolumeChanged();
 }
 
 void AudioManager::refreshDeviceLists() {
