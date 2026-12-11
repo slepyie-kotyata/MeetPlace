@@ -23,6 +23,12 @@ set_target_properties(appMeetPlace PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
+if(APPLE AND NOT IOS)
+    set_target_properties(appMeetPlace PROPERTIES
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in"
+    )
+endif()
+
 target_link_libraries(appMeetPlace PRIVATE
     Qt6::Quick
     Qt6::VirtualKeyboard

@@ -1,0 +1,124 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify CI
+    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Require successful Client CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          RELEASE_SHA=$(git rev-parse HEAD)
+          gh run list \
+            --repo "$GH_REPOSITORY" \
+            --workflow client-ci.yml \
+            --commit "$RELEASE_SHA" \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq 'if length > 0 then .[0].databaseId else error("Client CI has not passed for this release commit") end'
+
+  build:
+    name: Release (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+            suffix: linux-x64.tar.gz
+          - os: macos-15
+            qt_arch: clang_64
+            suffix: macos-arm64.zip
+          - os: windows-2022
+            qt_arch: win64_msvc2022_64
+            suffix: windows-x64.zip
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Read and validate project version
+        id: project
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          test -n "$version"
+          test "${RELEASE_TAG#v}" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.10.0'
+          host: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          modules: qtmultimedia qtwebsockets qtvirtualkeyboard
+          cache: true
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libpulse-dev libasound2-dev
+
+      - name: Configure
+        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+
+      - name: Build
+        run: cmake --build build/release --config Release --parallel 2
+
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          macdeployqt build/release/app/appMeetPlace.app -qmldir=app/qml -always-overwrite
+          ditto -c -k --sequesterRsrc --keepParent build/release/app/appMeetPlace.app "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}"
+
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = (Get-ChildItem build/release -Filter appMeetPlace.exe -Recurse | Select-Object -First 1).FullName
+          if (!$app) { throw "appMeetPlace.exe not found" }
+          windeployqt --qmldir app/qml --release $app
+          Compress-Archive -Path "$(Split-Path $app)/*" -DestinationPath "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -Force
+
+      - name: Package Linux app
+        if: runner.os == 'Linux'
+        run: |
+          linuxdeployqt=$(find "$QT_ROOT" -type f -name linuxdeployqt -print -quit)
+          if [ -z "$linuxdeployqt" ]; then
+            echo "linuxdeployqt was not installed by install-qt-action"
+            exit 1
+          fi
+          mkdir -p package
+          cp build/release/app/appMeetPlace package/
+          "$linuxdeployqt" package/appMeetPlace -qmldir=app/qml -no-translations -unsupported-allow-new-glibc
+          tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
+          fail_on_unmatched_files: true

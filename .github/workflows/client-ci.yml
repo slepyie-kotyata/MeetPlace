@@ -1,0 +1,93 @@
+name: Client CI
+
+on:
+  push:
+    branches: [main, core, ui]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main, core, ui]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          LLVM_VERSION=20
+          sudo apt-get update
+          sudo apt-get install -y "clang-format-$LLVM_VERSION"
+          sudo ln -sf "/usr/bin/clang-format-$LLVM_VERSION" /usr/local/bin/clang-format
+          clang-format --version
+
+      - name: Check C++ formatting
+        shell: bash
+        run: |
+          mapfile -t files < <(git ls-files '*.h' '*.hpp' '*.cpp' '*.cc' '*.cxx')
+          if ((${#files[@]} == 0)); then
+            echo "No tracked C++ files found"
+            exit 1
+          fi
+          clang-format --dry-run --Werror "${files[@]}"
+
+  build:
+    name: Build (${{ matrix.os }})
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+          - os: macos-15
+            qt_arch: clang_64
+          - os: windows-2022
+            qt_arch: win64_msvc2022_64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.10.0'
+          host: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          modules: qtmultimedia qtwebsockets qtvirtualkeyboard
+          cache: true
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libpulse-dev libasound2-dev
+
+      - name: Read project version
+        id: project
+        shell: bash
+        run: |
+          version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Validate version tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: test "${GITHUB_REF_NAME#v}" = "${{ steps.project.outputs.version }}"
+
+      - name: Configure
+        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build
+        run: cmake --build build/ci --config Release --parallel 2
+
+      - name: Test
+        run: ctest --test-dir build/ci -C Release --output-on-failure --no-tests=error

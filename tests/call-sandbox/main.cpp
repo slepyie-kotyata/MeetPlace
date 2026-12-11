@@ -1,14 +1,14 @@
-#include <QGuiApplication>
-#include <QDebug>
-#include <QTimer>
 #include "call/CallController.h"
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
+#include <QDebug>
+#include <QGuiApplication>
+#include <QTimer>
 
 namespace {
 // CallController::ConnState приватный enum: Idle=0, Connecting=1, Connected=2
 constexpr int StateConnected = 2;
-}
+} // namespace
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -18,53 +18,42 @@ int main(int argc, char *argv[]) {
     LocalCameraManager camera;
 
     // --- логи CallController ---
-    QObject::connect(&controller, &CallController::stateChanged, [&controller]() {
-        qDebug() << "[STATE]: State changed to:" << controller.getState();
-    });
+    QObject::connect(&controller, &CallController::stateChanged,
+                     [&controller]() { qDebug() << "[STATE]: State changed to:" << controller.getState(); });
     QObject::connect(&controller, &CallController::peerJoined, [](const QString &peerId, const QString &name) {
         qDebug() << "[EVENT]: Peer joined" << name << "(ID:" << peerId << ")";
     });
-    QObject::connect(&controller, &CallController::peerLeft, [](const QString &peerId) {
-        qDebug() << "[EVENT]: Peer left ID:" << peerId;
-    });
-    QObject::connect(&controller, &CallController::errorOccurred, [](const QString &code, const QString &msg) {
-        qDebug() << "[ERROR]:" << code << "-" << msg;
-    });
-    QObject::connect(&controller, &CallController::micEnabledChanged, [](bool on) {
-        qDebug() << "[CTRL]: micEnabled =" << on;
-    });
-    QObject::connect(&controller, &CallController::cameraEnabledChanged, [](bool on) {
-        qDebug() << "[CTRL]: cameraEnabled =" << on;
-    });
+    QObject::connect(&controller, &CallController::peerLeft,
+                     [](const QString &peerId) { qDebug() << "[EVENT]: Peer left ID:" << peerId; });
+    QObject::connect(&controller, &CallController::errorOccurred,
+                     [](const QString &code, const QString &msg) { qDebug() << "[ERROR]:" << code << "-" << msg; });
+    QObject::connect(&controller, &CallController::micEnabledChanged,
+                     [](bool on) { qDebug() << "[CTRL]: micEnabled =" << on; });
+    QObject::connect(&controller, &CallController::cameraEnabledChanged,
+                     [](bool on) { qDebug() << "[CTRL]: cameraEnabled =" << on; });
 
     // --- логи медиа-менеджеров ---
-    QObject::connect(&audio, &AudioManager::micStateChanged, [](bool on) {
-        qDebug() << "[AUDIO]: micStateChanged =" << on;
-    });
+    QObject::connect(&audio, &AudioManager::micStateChanged,
+                     [](bool on) { qDebug() << "[AUDIO]: micStateChanged =" << on; });
     QObject::connect(&audio, &AudioManager::mediaErrorOccurred, [](const QString &code, const QString &msg) {
         qDebug() << "[AUDIO][ERROR]:" << code << "-" << msg;
     });
-    QObject::connect(&camera, &LocalCameraManager::cameraStateChanged, [](bool on) {
-        qDebug() << "[CAM]: cameraStateChanged =" << on;
-    });
+    QObject::connect(&camera, &LocalCameraManager::cameraStateChanged,
+                     [](bool on) { qDebug() << "[CAM]: cameraStateChanged =" << on; });
     QObject::connect(&camera, &LocalCameraManager::mediaErrorOccurred, [](const QString &code, const QString &msg) {
         qDebug() << "[CAM][ERROR]:" << code << "-" << msg;
     });
 
     // --- wiring: CallController <-> AudioManager / LocalCameraManager ---
-    QObject::connect(&controller, &CallController::micToggleRequested,
-                     &audio, &AudioManager::onMicToggleRequested);
-    QObject::connect(&audio, &AudioManager::micStateChanged,
-                     &controller, &CallController::micToggleConfirmed);
-    QObject::connect(&controller, &CallController::cameraToggleRequested,
-                     &camera, &LocalCameraManager::onCameraToggleRequested);
-    QObject::connect(&camera, &LocalCameraManager::cameraStateChanged,
-                     &controller, &CallController::cameraToggleConfirmed);
+    QObject::connect(&controller, &CallController::micToggleRequested, &audio, &AudioManager::onMicToggleRequested);
+    QObject::connect(&audio, &AudioManager::micStateChanged, &controller, &CallController::micToggleConfirmed);
+    QObject::connect(&controller, &CallController::cameraToggleRequested, &camera,
+                     &LocalCameraManager::onCameraToggleRequested);
+    QObject::connect(&camera, &LocalCameraManager::cameraStateChanged, &controller,
+                     &CallController::cameraToggleConfirmed);
     // TODO(dev3): раскомментировать после добавления CallController::mediaError(code, msg)
-    QObject::connect(&audio, &AudioManager::mediaErrorOccurred,
-                      &controller, &CallController::mediaError);
-    QObject::connect(&camera, &LocalCameraManager::mediaErrorOccurred,
-                      &controller, &CallController::mediaError);
+    QObject::connect(&audio, &AudioManager::mediaErrorOccurred, &controller, &CallController::mediaError);
+    QObject::connect(&camera, &LocalCameraManager::mediaErrorOccurred, &controller, &CallController::mediaError);
 
     // --- сценарий ---
     QTimer::singleShot(100, [&controller]() {
@@ -73,7 +62,8 @@ int main(int argc, char *argv[]) {
     });
 
     QObject::connect(&controller, &CallController::stateChanged, [&controller, &app]() {
-        if (static_cast<int>(controller.getState()) != StateConnected) return;
+        if (static_cast<int>(controller.getState()) != StateConnected)
+            return;
         qDebug() << ">>> CONNECTED — запускаем сценарий toggle:";
         QTimer::singleShot(1000, [&controller] {
             qDebug() << ">>> toggleMic() -> ON";

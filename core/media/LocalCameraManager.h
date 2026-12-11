@@ -1,22 +1,21 @@
 #ifndef LOCALCAMERAMANAGER_H
 #define LOCALCAMERAMANAGER_H
 
+#include <QCamera>
+#include <QCameraDevice>
+#include <QMediaCaptureSession>
+#include <QMediaDevices>
 #include <QObject>
 #include <QVariantList>
 #include <QVideoSink>
-#include <QCameraDevice>
-#include <QMediaDevices>
-#include <QCamera>
-#include <QMediaCaptureSession>
 
-class LocalCameraManager : public QObject
-{
+class LocalCameraManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList cameras READ cameras NOTIFY camerasChanged)
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
 
-public:
+  public:
     explicit LocalCameraManager(QObject *parent = nullptr);
     ~LocalCameraManager() override;
 
@@ -27,14 +26,14 @@ public:
     Q_INVOKABLE void start(const QString &deviceId = {});
     Q_INVOKABLE void stop();
 
-public slots:
+  public slots:
     void setVideoSink(QVideoSink *sink);
     // хэндшейк с CallController:
     // CallController::cameraToggleRequested -> сюда,
     // LocalCameraManager::cameraStateChanged -> CallController::cameraToggleConfirmed
     void onCameraToggleRequested(bool enable);
 
-signals:
+  signals:
     void camerasChanged();
     void activeChanged();
     void videoSinkChanged();
@@ -42,10 +41,10 @@ signals:
     void cameraStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 
-private slots:
+  private slots:
     void handleVideoInputsChanged();
 
-private:
+  private:
     void refreshCameraList();
     QCameraDevice findDevice(const QString &deviceId) const;
     bool openCamera(const QString &deviceId);

@@ -15,16 +15,11 @@ struct Peer {
 
 class PeerModel : public QAbstractListModel {
     Q_OBJECT
-public:
-    enum PeerRoles {
-        PeerIdRole = Qt::UserRole + 1,
-        NameRole,
-        MicRole,
-        CameraRole
-    };
+  public:
+    enum PeerRoles { PeerIdRole = Qt::UserRole + 1, NameRole, MicRole, CameraRole };
     Q_ENUM(PeerRoles)
     PeerModel(QObject *parent = nullptr);
-    
+
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -33,7 +28,8 @@ public:
     void removePeer(const QString &peerId);
     void setPeerMic(const QString &peerId, bool micOn);
     void setPeerCamera(const QString &peerId, bool cameraOn);
-private:
+
+  private:
     QList<Peer> peers;
     int findPeer(const QString &peerId) const;
     void notifyPeerChanged(int row, int role);
