@@ -1,19 +1,24 @@
 qt_add_library(core STATIC
-call/.gitkeep
-media/.gitkeep
-models/.gitkeep
-net/.gitkeep)
+call/CallController.h
+media/LocalCameraManager.h media/LocalCameraManager.cpp
+media/AudioManager.h media/AudioManager.cpp
+models/PeerModel.h models/PeerModel.cpp)
 
 target_sources(core PRIVATE
-    # Пример заполнения для будущих файлов:
-    # call/CallController.cpp
-    # call/CallController.h
-    # net/SignalClient.cpp
-    # net/SignalClient.h
+    call/CallController.cpp
+    call/CallController.h
+    net/SignalClient.cpp
+    net/SignalClient.h
+    models/PeerModel.h
+    models/PeerModel.cpp
 )
 
 target_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(core PUBLIC
+    Qt6::Core
     Qt6::Network
+    Qt6::Multimedia
+    Qt6::WebSockets
+    LibDataChannel::LibDataChannel
 )
