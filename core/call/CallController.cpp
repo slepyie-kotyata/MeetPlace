@@ -1,6 +1,7 @@
 #include "CallController.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
+#include "call/PeerManager.h"
 #include <qlogging.h>
 #include <qobject.h>
 #include <QJsonObject>

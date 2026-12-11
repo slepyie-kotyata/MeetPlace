@@ -6,6 +6,7 @@
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include "net/SignalClient.h"
+#include "call/PeerManager.h"
 #include "models/PeerModel.h"
 
 // Q_PROPERTY: state (Idle/Connecting/Connected/Error), roomJoined(я пока хз зачем оно), muted, cameraOn, screenSharing
@@ -52,7 +53,11 @@ private:
     bool micEnabled;
     bool cameraEnabled;
     SignalClient *sigClient;
+    PeerManager *peerManager;
     PeerModel *peerModel;
+    QHash<QString, QString> peerStates;
+    void createPeerForParticipant(const QString &peerId, bool initiateOffer);
+    
     void setState(ConnState state);
 };
 #endif

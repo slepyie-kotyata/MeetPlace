@@ -2,6 +2,7 @@
 #include "rtc/peerconnection.hpp"
 #include <memory>
 #include <qobject.h>
+#include <stdexcept>
 
 PeerManager::PeerManager(QObject *parent) : QObject(parent) {
     config.iceServers.emplace_back(
@@ -103,13 +104,30 @@ void PeerManager::setupCallbacks(const QString &peerId, const std::shared_ptr<rt
 
 std::shared_ptr<rtc::PeerConnection> PeerManager::createPeer(const QString &peerId) {
     if (peers.contains(peerId)) {
-        return peers[peerId].connection; 
+        return peers[peerId].connection;
     }
-    auto connection = std::make_shared<rtc::PeerConnection>(config);
-    PeerContext context;
-    context.connection = connection;
-    peers.insert(peerId, context);
-    this->setupCallbacks(peerId, connection);
+    std::shared_ptr<rtc::PeerConnection> connection;
+
+    try {
+        connection = std::make_shared<rtc::PeerConnection>(config);
+        setupCallbacks(peerId, connection);
+
+        PeerContext context;
+        context.connection = connection;
+
+        peers.insert(peerId, context);
+    } catch (const std::exception &e) {
+        if (connection) {
+            connection->close();
+        }
+
+        emit peerError(
+            peerId,
+            QStringLiteral("Failed to create peer: %1")
+                .arg(QString::fromStdString(e.what()))
+        );
+        return nullptr;
+    }
     return connection;
 };
 
@@ -130,77 +148,138 @@ void PeerManager::removePeer(const QString &peerId) {
 
 void PeerManager::createOffer(const QString &peerId) {
     auto *it = findPeerContext(peerId);
-    if (!it) {
+    if (!it || !it->connection) {
         emit peerError(peerId, "Peer does not exist");
         return;
     }
-    it->connection->setLocalDescription(rtc::Description::Type::Offer);
+
+    try {
+        it->connection->setLocalDescription(rtc::Description::Type::Offer);
+    } catch (const std::exception &e) {
+        emit peerError(
+            peerId,
+            QStringLiteral("Failed to create offer: %1")
+                .arg(QString::fromStdString(e.what()))
+        );
+    }
 };
 
 void PeerManager::handleOffer(const QString &peerId, const QString &sdp) {
     auto *it = findPeerContext(peerId);
-    if (!it) {
-        emit peerError(peerId, "Peer does not exist");
+    if (!it || !it->connection) {
+        emit peerError(peerId, QStringLiteral("Peer does not exist"));
         return;
     }
 
-    it->connection->setRemoteDescription(
-        rtc::Description(
-            sdp.toStdString(),
-            rtc::Description::Type::Offer
-        )
-    );
-    it->remoteDescriptionSet = true;
-    flushPendingIce(peerId);
-    
-    it->connection->setLocalDescription(rtc::Description::Type::Answer);
-}
+    auto connection = it->connection;
+    try {
+        connection->setRemoteDescription(rtc::Description(sdp.toStdString(),rtc::Description::Type::Offer));
+        if (!connection->remoteDescription()) {
+            throw std::runtime_error(
+                "Remote description was not applied"
+            );
+        }
+        
+        it->remoteDescriptionSet = true;
+        flushPendingIce(peerId);
+        if (!isCurrentPeer(peerId, connection)) {
+            return;
+        }
+        connection->setLocalDescription(rtc::Description::Type::Answer);
+    } catch (const std::exception &e) {
+        emit peerError(
+            peerId,
+            QStringLiteral("Failed to handle offer: %1")
+                .arg(QString::fromStdString(e.what()))
+        );
+    }
+};
 
 void PeerManager::handleAnswer(const QString &peerId, const QString &sdp) {
     auto *it = findPeerContext(peerId);
-    if (!it) {
-        emit peerError(peerId, "Peer does not exist");
+    if (!it || !it->connection) {
+        emit peerError(peerId, QStringLiteral("Peer does not exist"));
         return;
     }
+    auto connection = it->connection;
 
-    it->connection->setRemoteDescription(
-        rtc::Description(
-            sdp.toStdString(),
-            rtc::Description::Type::Answer
-        )
-    );
-    it->remoteDescriptionSet = true;
-    flushPendingIce(peerId);
-}
+    try {
+        connection->setRemoteDescription(rtc::Description(sdp.toStdString(),rtc::Description::Type::Answer));
+        if (!connection->remoteDescription()) {
+            throw std::runtime_error(
+                "Remote description was not applied"
+            );
+        }
+        
+        it->remoteDescriptionSet = true;
+        flushPendingIce(peerId);
+    } catch (const std::exception &e) {
+        emit peerError(
+            peerId,
+            QStringLiteral("Failed to handle answer: %1")
+                .arg(QString::fromStdString(e.what()))
+        );
+    }
+};
 
 void PeerManager::handleIce(const QString &peerId, const QString &candidate, const QString &sdpMid) {
     auto *it = findPeerContext(peerId);
-    if (!it) {
-        emit peerError(peerId, "Peer does not exist");
+    if (!it || !it->connection) {
+        emit peerError(peerId, QStringLiteral("Peer does not exist"));
         return;
     }
 
     if (!it->remoteDescriptionSet) {
-        PendingIceCandidate ice { candidate, sdpMid };
-
+        PendingIceCandidate ice {
+            candidate,
+            sdpMid
+        };
         it->pendingIceCandidates.append(ice);
         return;
     }
-    it->connection->addRemoteCandidate(rtc::Candidate(candidate.toStdString(), sdpMid.toStdString()));
-}
+
+    try {
+        it->connection->addRemoteCandidate(
+            rtc::Candidate(
+                candidate.toStdString(),
+                sdpMid.toStdString()
+            )
+        );
+    } catch (const std::exception &e) {
+        emit peerError(
+            peerId,
+            QStringLiteral("Failed to add remote ICE candidate: %1")
+                .arg(QString::fromStdString(e.what()))
+        );
+    }
+};
 
 void PeerManager::flushPendingIce(const QString &peerId) {
     auto *it = findPeerContext(peerId);
-    if (!it || !it->remoteDescriptionSet) {
+    if (!it || !it->connection || !it->remoteDescriptionSet) {
         return;
     }
+    
+    auto connection = it->connection;
+    QList<QString> errors;
 
-    if (!it->remoteDescriptionSet) {
-        return;
+    while (!it->pendingIceCandidates.isEmpty()) {
+        const auto ice = it->pendingIceCandidates.takeFirst();
+        try {
+            connection->addRemoteCandidate(
+                rtc::Candidate(
+                    ice.candidate.toStdString(),
+                    ice.sdpMid.toStdString()
+                )
+            );
+        } catch (const std::exception &e) {
+            errors.append(
+                QStringLiteral("Failed to add queued ICE candidate: %1")
+                    .arg(QString::fromStdString(e.what()))
+            );
+        }
     }
-        
-    for (const auto &ice : it->pendingIceCandidates) {
-        it->connection->addRemoteCandidate(rtc::Candidate(ice.candidate.toStdString(), ice.sdpMid.toStdString()));
+    for (const QString &error : errors) {
+        emit peerError(peerId, error);
     }
-    it->pendingIceCandidates.clear();
-}
+};
