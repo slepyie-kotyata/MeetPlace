@@ -45,9 +45,9 @@ CallController::CallController(QObject *parent)
 {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
-    connect(sigClient, &SignalClient::socketDisconnected, this, [this]() {
-        setState(Idle);
-    });
+    peerManager = new PeerManager(this);
+    
+    connect(sigClient, &SignalClient::socketDisconnected, this, [this]() { setState(Idle); });
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
 };
