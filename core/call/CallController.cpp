@@ -11,8 +11,6 @@
 
 // ОСТАВЬ НАДЕЖДУ ВСЯК СЮДА ВХОДЯЩИЙ
 
-// TODO: связать с PeerModel
-
 namespace {
 constexpr const char *WS_URL = "wss://meetplace.enjine.ru/ws";
 }
@@ -34,6 +32,8 @@ CallController::CallController(QObject *parent)
     : QObject(parent), connState(Idle), micEnabled(false), cameraEnabled(false) {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
+    peerModel = new PeerModel(this);
+    
     connect(sigClient, &SignalClient::socketDisconnected, this, [this]() { setState(Idle); });
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
@@ -49,42 +49,19 @@ void CallController::handleMessage(const QJsonObject &message) {
     MessageType type = typeMap.value(typeStr, MessageType::Unknown);
     switch (type) {
         // сейчас при сообщении joined не передаются статус камеры и микрофона, возможны проблемы
-        // TODO: перенести код из case в методы
 
     case MessageType::Joined: {
-        setState(Connected);
-        QJsonArray peers = message.value("peers").toArray();
-        if (!peers.isEmpty()) {
-            for (const QJsonValue &value : peers) {
-                if (!value.isObject()) {
-                    continue;
-                }
-                QJsonObject peer = value.toObject();
-                QString peerId = peer.value("peerId").toString();
-                QString peerName = peer.value("name").toString();
-                peerModel->addPeer(peerId, peerName);
-            }
-        }
+        this->handleJoined(id, name, message);
         break;
     }
     case MessageType::PeerJoined:
-        peerModel->addPeer(id, name);
-        emit peerJoined(id, name);
+        this->handlePeerJoined(id, name, message);
         break;
     case MessageType::PeerLeft:
-        peerModel->removePeer(id);
-        emit peerLeft(id);
+        this->handlePeerLeft(id, name, message);
         break;
     case MessageType::StateChanged: {
-        QString media = message.value("media").toString();
-        bool isEnabled = message.value("enabled").toBool();
-
-        if (media == "video") {
-            peerModel->setPeerCamera(id, isEnabled);
-        }
-        if (media == "audio") {
-            peerModel->setPeerMic(id, isEnabled);
-        }
+        this->handleStateChanged(id, name, message);
         break;
     }
     case MessageType::Offer:
@@ -94,10 +71,7 @@ void CallController::handleMessage(const QJsonObject &message) {
     case MessageType::Ice:
         break;
     case MessageType::Error: {
-        setState(Error);
-        QString code = message.value("code").toString();
-        QString msg = message.value("message").toString();
-        emit errorOccurred(code, msg);
+        this->handleServerError(message);
         break;
     }
     case MessageType::Unknown:
@@ -108,10 +82,102 @@ void CallController::handleMessage(const QJsonObject &message) {
     qDebug() << "message: " << jsonString;
 };
 
+// КОНТРОЛЛЕРЫ
+void CallController::handleJoined(const QString &peerId, const QString &name, const QJsonObject &message) {
+    setState(JoinedRoom);
+    QJsonArray peers = message.value("peers").toArray();
+    if (!peers.isEmpty()) {
+        for (const QJsonValue &value : peers) {
+            if (!value.isObject()) {
+                continue;
+            }
+            QJsonObject peer = value.toObject();
+            QString peerId = peer.value("peerId").toString();
+            QString peerName = peer.value("name").toString();
+            peerModel->addPeer(peerId, peerName);
+        }
+    }
+};
+
+void CallController::handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message) {
+    peerModel->addPeer(id, name);
+    emit peerJoined(id, name);
+};
+
+void CallController::handlePeerLeft(const QString &peerId, const QString &name, const QJsonObject &message) {
+    peerModel->removePeer(id);
+    emit peerLeft(id);
+};
+
+void CallController::handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message) {
+    QString media = message.value("media").toString();
+    bool isEnabled = message.value("enabled").toBool();
+
+    if (media == "video") {
+        peerModel->setPeerCamera(id, isEnabled);
+    }
+    if (media == "audio") {
+        peerModel->setPeerMic(id, isEnabled);
+    }
+};
+
+void CallController::handleServerError(const QJsonObject &message) {
+    setState(Error);
+    QString code = message.value("code").toString();
+    QString msg = message.value("message").toString();
+    emit errorOccurred(code, msg);
+}
+
 void CallController::handleError(const QString &errorStr) {
     emit errorOccurred("socket_error", errorStr);
     setState(Error);
 };
+
+//ЖИЗНЬ ЗВОНКА
+void CallController::sendPeerMessage(const QString &to, const QJsonObject &message) {
+    // if (!roomJoined) {
+    //     return;
+    // }
+    QJsonObject outgoing = message;
+
+    outgoing["peer_id"] = id;
+    outgoing["to"] = to;
+    sigClient->sendJson(outgoing);
+};
+
+bool CallController::createPeerForParticipant(const QString &peerId, bool initiateOffer) {
+    if (peerId.isEmpty() || peerId == id) {
+        return false;
+    }
+
+    if (peerStates.contains(peerId)) {
+        return peerStates.value(peerId) != "failed";
+    }
+
+    auto connection = peerManager->createPeer(peerId);
+    if (!connection) {
+        peerStates[peerId] = "failed";
+        updateConnectionState();
+        return false;
+    }
+
+    peerStates[peerId] = "new";
+    if (initiateOffer) {
+        peerManager->createOffer(peerId);
+    }
+    updateConnectionState();
+    return true;
+};
+
+void CallController::clearPeerConnections() {
+    const auto peerIds = peerStates.keys();
+    peerManager->closeAll();
+    for (const QString &peerId : peerIds) {
+        peerModel->removePeer(peerId);
+    }
+    peerStates.clear();
+};
+
 
 void CallController::joinCall(const QString &roomId, const QString &peerId) {
     setState(Connecting);
@@ -142,6 +208,7 @@ void CallController::setState(ConnState state) {
     }
 };
 
+// ВЗАИМОДЕЙСТВИЕ С МЕДИА
 bool CallController::isMicEnabled() const {
     return micEnabled;
 };
