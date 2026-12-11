@@ -2,6 +2,9 @@ package database
 
 import (
 	"context"
+	"fmt"
+	"meet_place/internal/utils"
+	"time"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -9,13 +12,11 @@ import (
 )
 
 type User struct {
-	Id       string `gorm:"primaryKey"`
-	UserName string `gorm:"column:username;not null"`
-	Password string `gorm:"not null"`
-}
-
-type Database struct {
-	dbConn *gorm.DB
+	Id        string    `gorm:"primaryKey"`
+	Email     string    `gorm:"column:email;not null"`
+	UserName  string    `gorm:"column:username;not null"`
+	Password  string    `gorm:"column:password;not null"`
+	CreatedAt time.Time `gorm:"autoCreateTime"`
 }
 
 func seedTestUsers(db *gorm.DB) error {
@@ -26,10 +27,22 @@ func seedTestUsers(db *gorm.DB) error {
 		{Id: "user4", UserName: "TestUser4", Password: "abcd4"},
 	}
 
+	for i := range testUsers {
+		hash, err := utils.HashPassword(testUsers[i].Password)
+		if err != nil {
+			return fmt.Errorf("user %s: %w", testUsers[i].Id, err)
+		}
+		testUsers[i].Password = hash
+	}
+
 	return db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "id"}},
 		DoNothing: true,
 	}).Create(&testUsers).Error
+}
+
+type Database struct {
+	dbConn *gorm.DB
 }
 
 func NewDatabase() (*Database, error) {
