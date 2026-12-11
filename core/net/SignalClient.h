@@ -15,6 +15,7 @@ class SignalClient : public QObject {
     SignalClient(QObject *parent = nullptr);
     void connectToServer(const QUrl &url);
     void disconnectFromServer();
+    bool isActive() const;
     void sendJson(const QJsonObject &json);
   private slots:
     void onMessageReceived(const QString &message);

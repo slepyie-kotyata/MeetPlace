@@ -6,11 +6,13 @@
 #include "net/SignalClient.h"
 #include <QObject>
 #include <QString>
+#include <QUrl>
 #include <qobject.h>
 #include <qtmetamacros.h>
 
 class CallController : public QObject {
     Q_OBJECT
+  public:
     enum ConnState { Idle, Connecting, JoinedRoom, Negotiating, Connected, Disconnected, Reconnecting, Error };
     Q_ENUM(ConnState)
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
@@ -31,9 +33,13 @@ class CallController : public QObject {
 
   public:
     CallController(QObject *parent = nullptr);
+    CallController(const QUrl &signalingUrl, QObject *parent = nullptr);
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
+    PeerManager *getPeerManager() const {
+        return peerManager;
+    }
     Q_INVOKABLE void toggleMic();
     Q_INVOKABLE void toggleCamera();
     Q_INVOKABLE void joinCall(const QString &roomId, const QString &peerId);
@@ -55,6 +61,7 @@ class CallController : public QObject {
 
   private:
     QString id;
+    QUrl signalingUrl;
     ConnState connState;
     bool micEnabled;
     bool cameraEnabled;
@@ -62,6 +69,8 @@ class CallController : public QObject {
     PeerManager *peerManager;
     PeerModel *peerModel;
     QHash<QString, QString> peerStates;
+    bool intentionalLeave = false;
+    bool roomJoined = false;
 
     // контроллеры
     void handleJoined(const QJsonObject &message);
@@ -76,6 +85,7 @@ class CallController : public QObject {
     bool createPeerForParticipant(const QString &peerId, bool initiateOffer);
     void sendPeerMessage(const QString &to, const QJsonObject &message);
     void clearPeerConnections();
+    void updatePeerConnectionState();
     // статус
     void setState(ConnState state);
 };

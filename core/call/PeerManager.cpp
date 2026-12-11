@@ -1,5 +1,6 @@
 #include "call/PeerManager.h"
 #include "rtc/peerconnection.hpp"
+#include <QTimer>
 #include <memory>
 #include <qobject.h>
 #include <stdexcept>
@@ -12,6 +13,25 @@ PeerManager::PeerManager(QObject *parent) : QObject(parent) {
 PeerManager::~PeerManager() {
     closeAll();
 };
+
+bool PeerManager::setConfiguration(const rtc::Configuration &configuration) {
+    if (!peers.isEmpty())
+        return false;
+    if (configuration.iceTransportPolicy == rtc::TransportPolicy::Relay) {
+        bool hasTurn = false;
+        for (const auto &server : configuration.iceServers)
+            hasTurn |= server.type == rtc::IceServer::Type::Turn;
+        if (!hasTurn)
+            return false;
+    }
+    config = configuration;
+    config.disableAutoNegotiation = true;
+    return true;
+}
+
+void PeerManager::setPrepareMedia(PrepareMedia prepare) {
+    prepareMedia = std::move(prepare);
+}
 
 void PeerManager::closeAll() {
     const auto peerIds = peers.keys();
@@ -102,6 +122,15 @@ void PeerManager::setupCallbacks(const QString &peerId, const std::shared_ptr<rt
             },
             Qt::QueuedConnection);
     });
+    connection->onTrack([this, peerId, weakConnection](std::shared_ptr<rtc::Track> track) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, peerId, weakConnection, track]() {
+                if (isCurrentPeer(peerId, weakConnection))
+                    emit remoteTrackReady(peerId, track);
+            },
+            Qt::QueuedConnection);
+    });
 };
 
 std::shared_ptr<rtc::PeerConnection> PeerManager::createPeer(const QString &peerId) {
@@ -118,12 +147,20 @@ std::shared_ptr<rtc::PeerConnection> PeerManager::createPeer(const QString &peer
         context.connection = connection;
 
         peers.insert(peerId, context);
+        std::weak_ptr<rtc::PeerConnection> weakConnection = connection;
+        QTimer::singleShot(30000, this, [this, peerId, weakConnection]() {
+            if (!isCurrentPeer(peerId, weakConnection))
+                return;
+            const auto connection = weakConnection.lock();
+            if (connection && connection->state() != rtc::PeerConnection::State::Connected)
+                emit peerError(peerId, QStringLiteral("Peer connection timed out"));
+        });
     } catch (const std::exception &e) {
         if (connection) {
             connection->close();
         }
 
-        emit peerError(peerId, QStringLiteral("Failed to create peer: %1").arg(QString::fromStdString(e.what())));
+        emit peerError(peerId, QStringLiteral("Failed to create peer"));
         return nullptr;
     }
     return connection;
@@ -136,6 +173,7 @@ void PeerManager::removePeer(const QString &peerId) {
     }
 
     auto connection = it->connection;
+    emit peerClosing(peerId);
     it->pendingIceCandidates.clear();
     peers.remove(peerId);
 
@@ -152,9 +190,13 @@ void PeerManager::createOffer(const QString &peerId) {
     }
 
     try {
+        if (prepareMedia && !prepareMedia(peerId, it->connection, true)) {
+            emit peerError(peerId, QStringLiteral("Media preparation failed"));
+            return;
+        }
         it->connection->setLocalDescription(rtc::Description::Type::Offer);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to create offer: %1").arg(QString::fromStdString(e.what())));
+        emit peerError(peerId, QStringLiteral("Failed to create offer"));
     }
 };
 
@@ -177,9 +219,13 @@ void PeerManager::handleOffer(const QString &peerId, const QString &sdp) {
         if (!isCurrentPeer(peerId, connection)) {
             return;
         }
+        if (prepareMedia && !prepareMedia(peerId, connection, false)) {
+            emit peerError(peerId, QStringLiteral("Media preparation failed"));
+            return;
+        }
         connection->setLocalDescription(rtc::Description::Type::Answer);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to handle offer: %1").arg(QString::fromStdString(e.what())));
+        emit peerError(peerId, QStringLiteral("Failed to handle offer"));
     }
 };
 
@@ -200,7 +246,7 @@ void PeerManager::handleAnswer(const QString &peerId, const QString &sdp) {
         it->remoteDescriptionSet = true;
         flushPendingIce(peerId);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to handle answer: %1").arg(QString::fromStdString(e.what())));
+        emit peerError(peerId, QStringLiteral("Failed to handle answer"));
     }
 };
 
@@ -212,6 +258,10 @@ void PeerManager::handleIce(const QString &peerId, const QString &candidate, con
     }
 
     if (!it->remoteDescriptionSet) {
+        if (it->pendingIceCandidates.size() >= MaxPendingIceCandidates) {
+            emit peerError(peerId, QStringLiteral("Pending ICE candidate limit exceeded"));
+            return;
+        }
         PendingIceCandidate ice{candidate, sdpMid};
         it->pendingIceCandidates.append(ice);
         return;
@@ -220,8 +270,7 @@ void PeerManager::handleIce(const QString &peerId, const QString &candidate, con
     try {
         it->connection->addRemoteCandidate(rtc::Candidate(candidate.toStdString(), sdpMid.toStdString()));
     } catch (const std::exception &e) {
-        emit peerError(peerId,
-                       QStringLiteral("Failed to add remote ICE candidate: %1").arg(QString::fromStdString(e.what())));
+        emit peerError(peerId, QStringLiteral("Failed to add remote ICE candidate"));
     }
 };
 
@@ -239,8 +288,7 @@ void PeerManager::flushPendingIce(const QString &peerId) {
         try {
             connection->addRemoteCandidate(rtc::Candidate(ice.candidate.toStdString(), ice.sdpMid.toStdString()));
         } catch (const std::exception &e) {
-            errors.append(
-                QStringLiteral("Failed to add queued ICE candidate: %1").arg(QString::fromStdString(e.what())));
+            errors.append(QStringLiteral("Failed to add queued ICE candidate"));
         }
     }
     for (const QString &error : errors) {
