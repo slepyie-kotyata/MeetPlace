@@ -2,7 +2,8 @@ qt_add_library(core STATIC
 call/CallController.h
 media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
-models/PeerModel.h models/PeerModel.cpp)
+models/PeerModel.h models/PeerModel.cpp
+call/PeerManager.h call/PeerManager.cpp)
 
 target_sources(core PRIVATE
     call/CallController.cpp
@@ -11,6 +12,8 @@ target_sources(core PRIVATE
     net/SignalClient.h
     models/PeerModel.h
     models/PeerModel.cpp
+    call/PeerManager.h
+    call/PeerManager.cpp
 )
 
 target_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

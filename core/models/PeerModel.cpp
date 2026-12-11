@@ -59,6 +59,8 @@ void PeerModel::addPeer(const QString &peerId, const QString &name) {
     Peer peer;
     peer.peerId = peerId;
     peer.name = name;
+    peer.isCameraOn = false;
+    peer.isMicOn = false;
     peers.append(peer);
     endInsertRows();
 };
