@@ -11,6 +11,7 @@ Rectangle {
     clip: true
 
     property bool isDarkMode: false
+    property string activeSidePanel: "" // "", "chat", "members"
 
     readonly property var currentTokens:
         isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
@@ -21,8 +22,8 @@ Rectangle {
 
     readonly property real gridSpacing: 12
 
-    readonly property real minCardWidth: 200
-    readonly property real minCardHeight: 90
+    readonly property real minCardWidth: 160
+    readonly property real minCardHeight: 80
 
     readonly property real minAspectRatio: 1.35
     readonly property real maxAspectRatio: 2.1
@@ -43,23 +44,23 @@ Rectangle {
     readonly property int maxGridCapacity: maxColumns * maxRows
 
     readonly property int screenCapacity: Math.max(
-            1,
-            Math.min(maxGridCapacity, capacityColumns * capacityRows)
+        1,
+        Math.min(maxGridCapacity, capacityColumns * capacityRows)
     )
 
     readonly property int pageCount:
-            Math.max(1, Math.ceil(safeParticipantCount / screenCapacity))
+        Math.max(1, Math.ceil(safeParticipantCount / screenCapacity))
 
     readonly property int currentPageTotal: Math.max(
-            1,
-            Math.min(
-                screenCapacity,
-                safeParticipantCount - currentPage * screenCapacity
-            )
+        1,
+        Math.min(
+            screenCapacity,
+            safeParticipantCount - currentPage * screenCapacity
+        )
     )
 
     readonly property int visibleParticipantCount:
-            Math.min(currentPageTotal, capacityColumns * capacityRows)
+        Math.min(currentPageTotal, capacityColumns * capacityRows)
 
     readonly property real paginationReservedHeight: pageCount > 1 ? 44 : 0
 
@@ -99,46 +100,54 @@ Rectangle {
     )
 
     readonly property real maxAllowedCellWidth: {
-            if (gridColumns <= 0 || availableGridWidth <= 0)
-                return minCardWidth
-            const byWidth = (availableGridWidth - (gridColumns - 1) * gridSpacing) / gridColumns
-            const byHeightLimit = maxAllowedCellHeight * maxAspectRatio
-            return Math.min(maxCardWidth, byWidth, byHeightLimit)
-        }
+        if (gridColumns <= 0 || availableGridWidth <= 0)
+            return minCardWidth
+        const byWidth = (availableGridWidth - (gridColumns - 1) * gridSpacing) / gridColumns
+        const byHeightLimit = maxAllowedCellHeight * maxAspectRatio
+        return Math.min(maxCardWidth, byWidth, byHeightLimit)
+    }
 
     readonly property real maxAllowedCellHeight: {
-            if (visibleRows <= 0 || availableGridHeight <= 0)
-                return minCardHeight
-            const byHeight = (availableGridHeight - (visibleRows - 1) * gridSpacing) / visibleRows
-            return Math.min(maxCardHeight, byHeight)
-        }
+        if (visibleRows <= 0 || availableGridHeight <= 0)
+            return minCardHeight
+        const byHeight = (availableGridHeight - (visibleRows - 1) * gridSpacing) / visibleRows
+        return Math.min(maxCardHeight, byHeight)
+    }
 
     readonly property real participantCellWidth: {
-            if (gridColumns <= 0 || availableGridWidth <= 0)
-                return minCardWidth
-            const raw = (availableGridWidth - (gridColumns - 1) * gridSpacing) / gridColumns
-            return Math.max(minCardWidth, Math.min(maxAllowedCellWidth, raw))
-        }
+        if (gridColumns <= 0 || availableGridWidth <= 0)
+            return minCardWidth
+        const raw = (availableGridWidth - (gridColumns - 1) * gridSpacing) / gridColumns
+        return Math.max(minCardWidth, Math.min(maxAllowedCellWidth, raw))
+    }
 
     readonly property real participantCellHeight: {
-            if (visibleRows <= 0 || availableGridHeight <= 0)
-                return minCardHeight
-            const raw = (availableGridHeight - (visibleRows - 1) * gridSpacing) / visibleRows
-            const minByAspect = participantCellWidth / maxAspectRatio
-            const maxByAspect = participantCellWidth / minAspectRatio
-            return Math.max(minCardHeight, minByAspect, Math.min(maxAllowedCellHeight, maxByAspect, raw))
-        }
+        if (visibleRows <= 0 || availableGridHeight <= 0)
+            return minCardHeight
+        const raw = (availableGridHeight - (visibleRows - 1) * gridSpacing) / visibleRows
+        const minByAspect = participantCellWidth / maxAspectRatio
+        const maxByAspect = participantCellWidth / minAspectRatio
+        return Math.max(minCardHeight, minByAspect, Math.min(maxAllowedCellHeight, maxByAspect, raw))
+    }
 
     readonly property int maxCardsInAnyRow:
-            Math.min(gridColumns, visibleParticipantCount)
+        Math.min(gridColumns, visibleParticipantCount)
 
     readonly property real participantGridWidth:
-            maxCardsInAnyRow * participantCellWidth
-            + Math.max(0, maxCardsInAnyRow - 1) * gridSpacing
+        maxCardsInAnyRow * participantCellWidth
+        + Math.max(0, maxCardsInAnyRow - 1) * gridSpacing
 
     readonly property real participantGridHeight:
         visibleRows * participantCellHeight
         + Math.max(0, visibleRows - 1) * gridSpacing
+
+    function toggleSidePanel(panelName) {
+        if (activeSidePanel === panelName) {
+            activeSidePanel = ""
+        } else {
+            activeSidePanel = panelName
+        }
+    }
 
     onPageCountChanged: {
         if (currentPage > pageCount - 1) {
@@ -150,18 +159,98 @@ Rectangle {
     signal openSettingsRequested(string initialTab)
 
     Rectangle {
-        id: videoGrid
+        id: infoBar
+
+        height: 72
 
         anchors {
             left: parent.left
             right: parent.right
+            top: parent.top
+        }
+
+        clip: true
+        color: videoCallScreen.currentTokens.colors.primaryColor
+
+        ControlsButton {
+            id: controlsButton
+
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+
+            enabled: true
+            isDarkMode: videoCallScreen.isDarkMode
+            onClicked: videoCallScreen.openSettingsRequested("sound")
+        }
+    }
+
+    Item {
+            id: sideDrawer
+
+            readonly property real maxAllowedDrawerWidth:
+                Math.max(180, videoCallScreen.width - 20 - minColumns * minCardWidth - (minColumns - 1) * gridSpacing - 12)
+
+            readonly property real preferredWidth:
+                Math.min(352, Math.max(210, videoCallScreen.width * 0.32))
+
+            readonly property real targetWidth:
+                videoCallScreen.activeSidePanel !== ""
+                    ? Math.min(preferredWidth, maxAllowedDrawerWidth)
+                    : 0
+
+            width: targetWidth
+            clip: true
+            visible: width > 0
+
+            anchors {
+                right: parent.right
+                rightMargin: 0
+                top: infoBar.bottom
+                bottom: callBar.top
+                topMargin: 12
+                bottomMargin: 12
+            }
+
+            Behavior on width {
+                NumberAnimation {
+                    duration: 240
+                    easing.type: Easing.InOutQuad
+                }
+            }
+
+            Chat {
+                id: chatDrawer
+
+                anchors.fill: parent
+                isDarkMode: videoCallScreen.isDarkMode
+                visible: videoCallScreen.activeSidePanel === "chat"
+                onCloseRequested: videoCallScreen.activeSidePanel = ""
+            }
+
+            Room_members {
+                id: membersDrawer
+
+                anchors.fill: parent
+                isDarkMode: videoCallScreen.isDarkMode
+                visible: videoCallScreen.activeSidePanel === "members"
+                onCloseRequested: videoCallScreen.activeSidePanel = ""
+            }
+        }
+
+    Rectangle {
+        id: videoGrid
+
+        anchors {
+            left: parent.left
+            right: sideDrawer.left
             top: infoBar.bottom
             bottom: callBar.top
 
             leftMargin: 20
-            rightMargin: 20
+            rightMargin: videoCallScreen.activeSidePanel !== "" ? 12 : 20
             topMargin: 20
-            bottomMargin: 16
+            bottomMargin: 12
         }
 
         clip: true
@@ -208,9 +297,9 @@ Rectangle {
                                 id: participantCard
 
                                 readonly property int participantIndex:
-                                        videoCallScreen.currentPage * videoCallScreen.screenCapacity
-                                        + rowContainer.rowIndex * videoCallScreen.gridColumns
-                                        + index
+                                    videoCallScreen.currentPage * videoCallScreen.screenCapacity
+                                    + rowContainer.rowIndex * videoCallScreen.gridColumns
+                                    + index
 
                                 isDarkMode: videoCallScreen.isDarkMode
 
@@ -232,7 +321,7 @@ Rectangle {
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
+            anchors.bottomMargin: 4
 
             spacing: 10
             visible: videoCallScreen.pageCount > 1
@@ -313,129 +402,98 @@ Rectangle {
                 }
             }
         }
-
-}
+    }
 
     Rectangle {
-        id: callBar
+            id: callBar
 
-        height: 88
-        width: Math.min(parent.width - 40, 640)
+            height: 88
+            width: Math.min(parent.width - 40, callControls.implicitWidth + 48)
 
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
+            anchors {
+                horizontalCenter: parent.horizontalCenter
+                bottom: parent.bottom
+                bottomMargin: 20
+            }
 
-            leftMargin: 20
-            rightMargin: 20
-            bottomMargin: 20
-        }
+            clip: true
+            color: videoCallScreen.currentTokens.colors.panelColor
+            radius: 12
 
-        clip: true
-        color: videoCallScreen.currentTokens.colors.panelColor
-        radius: 12
+            Row {
+                id: callControls
 
-        Row {
-            id: callControls
+                anchors.centerIn: parent
+                spacing: 12
 
-            anchors.centerIn: parent
-            spacing: 12
+                ControlsButtonCallBar {
+                    id: micButton
+                    isDarkMode: videoCallScreen.isDarkMode
 
-            ControlsButtonCallBar {
-                id: micButton
-                isDarkMode: videoCallScreen.isDarkMode
+                    iconComponent: Component {
+                        MicIcon {
+                            isDarkMode: videoCallScreen.isDarkMode
+                            currentState: MicIcon.State_1.State_1_Muted
+                        }
+                    }
+                }
 
-                iconComponent: Component {
-                    MicIcon {
-                        isDarkMode: videoCallScreen.isDarkMode
-                        currentState: MicIcon.State_1.State_1_Muted
+                ControlsButtonCallBar {
+                    id: cameraButton
+                    isDarkMode: videoCallScreen.isDarkMode
+
+                    iconComponent: Component {
+                        VideoIcon { isDarkMode: videoCallScreen.isDarkMode }
+                    }
+                }
+
+                ControlsButtonCallBar {
+                    id: monitorButton
+                    isDarkMode: videoCallScreen.isDarkMode
+
+                    iconComponent: Component {
+                        MonitorIcon { isDarkMode: videoCallScreen.isDarkMode }
+                    }
+                }
+
+                ControlsButtonCallBar {
+                    id: messageButton
+                    isDarkMode: videoCallScreen.isDarkMode
+                    onClicked: videoCallScreen.toggleSidePanel("chat")
+
+                    iconComponent: Component {
+                        Message_square { isDarkMode: videoCallScreen.isDarkMode }
+                    }
+                }
+
+                ControlsButtonCallBar {
+                    id: usersButton
+                    isDarkMode: videoCallScreen.isDarkMode
+                    onClicked: videoCallScreen.toggleSidePanel("members")
+
+                    iconComponent: Component {
+                        UsersIcon { isDarkMode: videoCallScreen.isDarkMode }
+                    }
+                }
+
+                ControlsButtonCallBar {
+                    id: addUserButton
+                    isDarkMode: videoCallScreen.isDarkMode
+
+                    iconComponent: Component {
+                        User_plus { isDarkMode: videoCallScreen.isDarkMode }
+                    }
+                }
+
+                ControlsButtonCallBar {
+                    id: leaveButton
+                    isDarkMode: videoCallScreen.isDarkMode
+
+                    onClicked: videoCallScreen.leaveMeetingRequested()
+                    iconComponent: Component {
+                        PhoneOffIcon { isDarkMode: videoCallScreen.isDarkMode }
                     }
                 }
             }
-
-            ControlsButtonCallBar {
-                id: cameraButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                iconComponent: Component {
-                    VideoIcon {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
-
-            ControlsButtonCallBar {
-                id: monitorButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                iconComponent: Component {
-                    MonitorIcon {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
-
-            ControlsButtonCallBar {
-                id: messageButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                iconComponent: Component {
-                    Message_square {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
-
-            ControlsButtonCallBar {
-                id: usersButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                iconComponent: Component {
-                    UsersIcon {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
-
-            ControlsButtonCallBar {
-                id: addUserButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                iconComponent: Component {
-                    User_plus {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
-
-            ControlsButtonCallBar {
-                id: leaveButton
-                isDarkMode: videoCallScreen.isDarkMode
-
-                onClicked: videoCallScreen.leaveMeetingRequested()
-                iconComponent: Component {
-                    PhoneOffIcon {isDarkMode: videoCallScreen.isDarkMode}
-                }
-            }
         }
-    }
-
-    Rectangle {
-        id: infoBar
-
-        height: 72
-
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: parent.top
-        }
-
-        clip: true
-        color: videoCallScreen.currentTokens.colors.primaryColor
-
-        ControlsButton {
-            id: controlsButton
-
-            anchors.right: parent.right
-            anchors.rightMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
-
-            enabled: true
-            isDarkMode: videoCallScreen.isDarkMode
-            onClicked: videoCallScreen.openSettingsRequested("sound")
-        }
-
-    }
 }
