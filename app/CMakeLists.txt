@@ -2,13 +2,61 @@ qt_add_executable(appMeetPlace
     main.cpp
 )
 
+set_source_files_properties(
+    qml/theme/DesignTokens/Light_mode.qml
+    qml/theme/DesignTokens/Dark_mode.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE
+)
+
 qt_add_qml_module(appMeetPlace
     URI MeetPlace
     QML_FILES
         qml/Main.qml
-        RESOURCES qml/components/.gitkeep
-        RESOURCES qml/screens/.gitkeep
-        RESOURCES qml/theme/.gitkeep
+        qml/screens/AuthAppWindow.qml
+        qml/screens/HomeAppWindow.qml
+        qml/screens/VideoCallScreen.qml
+        qml/screens/settings/SettingsCamera.qml
+        qml/screens/settings/SettingsProfile.qml
+        qml/screens/settings/SettingsSound.qml
+        qml/components/ControlsTextField.qml
+        qml/components/MainButton_Light.qml
+        qml/components/ThemeSwitch.qml
+        qml/components/Icon_Settings.qml
+        qml/components/Icon_Placeholder.qml
+        qml/components/ControlsButton.qml
+        qml/components/ControlsButtonCallBar.qml
+        qml/components/Message_square.qml
+        qml/components/Mic.qml
+        qml/components/MicIcon.qml
+        qml/components/Mic_off.qml
+        qml/components/Monitor.qml
+        qml/components/MonitorIcon.qml
+        qml/components/Monitor_1.qml
+        qml/components/PhoneOffIcon.qml
+        qml/components/User_plus.qml
+        qml/components/UsersIcon.qml
+        qml/components/Video.qml
+        qml/components/VideoIcon.qml
+        qml/components/Video_off.qml
+        qml/components/ParticipantCard.qml
+        qml/components/ControlsSlider.qml
+        qml/components/LeftNav.qml
+        qml/components/Select_Field.qml
+        qml/components/CameraPreview.qml
+        qml/components/Edit_2.qml
+        qml/components/Edit_3.qml
+        qml/components/Chat.qml
+        qml/components/Chat_Box.qml
+        qml/components/Room_members.qml
+        qml/components/MicrophoneTestButton.qml
+        qml/theme/DesignTokens/Dark_mode.qml
+        qml/theme/DesignTokens/Dark_modeColors.qml
+        qml/theme/DesignTokens/Dark_modeTheme.qml
+        qml/theme/DesignTokens/Light_mode.qml
+        qml/theme/DesignTokens/Light_modeColors.qml
+        qml/theme/DesignTokens/Light_modeTheme.qml
+    RESOURCES
+
         # По мере создания сюда добавлются новые интерфейсы:
         # qml/screens/StartScreen.qml
         # qml/components/VideoTile.qml
