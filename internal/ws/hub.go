@@ -18,13 +18,13 @@ import (
 // }
 
 type Hub struct {
-	mu			sync.RWMutex
-	Rooms		map[string]map[string]*Peer
+	mu    sync.RWMutex
+	Rooms map[string]map[string]*Peer
 }
 
 func NewHub() *Hub {
 	return &Hub{
-		mu: sync.RWMutex{},
+		mu:    sync.RWMutex{},
 		Rooms: make(map[string]map[string]*Peer),
 	}
 }
@@ -32,28 +32,29 @@ func NewHub() *Hub {
 var hub = NewHub()
 
 func (h *Hub) HandleMessages(peer *Peer, message Message) {
-	switch(message.Type){
-		case Offer, Answer, Ice:
-			defer h.mu.RUnlock()
-			h.mu.RLock()
-			target, ok := h.Rooms[peer.roomID][message.TargetID]
-			if !ok {
-				peer.outgoing <- Message{
-					Type: Error,
-					Code: PeerNotFound,
-					Message: fmt.Sprintf("peer %s not found", message.TargetID),
-				}
-				return
-			}
-			target.outgoing <- message
-		case StateChanged:
-			peer.Broadcast(message)
-		default:
+	switch message.Type {
+	case Offer, Answer, Ice:
+		defer h.mu.RUnlock()
+		h.mu.RLock()
+		target, ok := h.Rooms[peer.roomID][message.TargetID]
+		if !ok {
 			peer.outgoing <- Message{
-				Type: Error,
-				Code: UnknownType,
-				Message: fmt.Sprintf("Uknown command %s", message.Type),
+				Type:    Error,
+				Code:    PeerNotFound,
+				Message: fmt.Sprintf("peer %s not found", message.TargetID),
 			}
+			return
+		}
+		message.PeerID = peer.id
+		target.outgoing <- message
+	case StateChanged:
+		peer.Broadcast(message)
+	default:
+		peer.outgoing <- Message{
+			Type:    Error,
+			Code:    UnknownType,
+			Message: fmt.Sprintf("Uknown command %s", message.Type),
+		}
 	}
 }
 

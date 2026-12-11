@@ -40,6 +40,7 @@ type PeerInfo struct {
 }
 
 type Payload struct {
-	Candidate string `json:"candidate"`
-	SdpMid    string `json:"sdp_mid"`
+	SDP       string `json:"sdp,omitempty"`
+	Candidate string `json:"candidate,omitempty"`
+	SdpMid    string `json:"sdp_mid,omitempty"`
 }
