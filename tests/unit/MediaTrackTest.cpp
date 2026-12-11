@@ -1,4 +1,6 @@
 #include "call/PeerManager.h"
+#include "media/H264Codec.h"
+#include "media/OpusCodec.h"
 
 #include <QTest>
 #include <rtc/h264rtpdepacketizer.hpp>
@@ -12,6 +14,102 @@
 class MediaTrackTest : public QObject {
     Q_OBJECT
   private slots:
+    void realCodecTracks() {
+        PeerManager sender, receiver;
+        rtc::Configuration config;
+        QVERIFY(sender.setConfiguration(config));
+        QVERIFY(receiver.setConfiguration(config));
+        QObject::connect(
+            &sender, &PeerManager::localDescriptionReady, &receiver,
+            [&receiver](const QString &, const QString &, const QString &sdp) { receiver.handleOffer("sender", sdp); });
+        QObject::connect(
+            &receiver, &PeerManager::localDescriptionReady, &sender,
+            [&sender](const QString &, const QString &, const QString &sdp) { sender.handleAnswer("receiver", sdp); });
+        QObject::connect(&sender, &PeerManager::localIceCandidateReady, &receiver,
+                         [&receiver](const QString &, const QString &candidate, const QString &mid) {
+                             receiver.handleIce("sender", candidate, mid);
+                         });
+        QObject::connect(&receiver, &PeerManager::localIceCandidateReady, &sender,
+                         [&sender](const QString &, const QString &candidate, const QString &mid) {
+                             sender.handleIce("receiver", candidate, mid);
+                         });
+
+        std::shared_ptr<rtc::Track> audio, video;
+        std::vector<std::shared_ptr<rtc::Track>> remoteTracks;
+        struct ReceiveState {
+            std::atomic_int audioFrames{0}, videoFrames{0};
+            std::atomic_bool failed{false};
+            OpusCodec audioReceiver;
+            H264Codec videoReceiver{160, 120};
+        };
+        const auto state = std::make_shared<ReceiveState>();
+        OpusCodec audioSender;
+        H264Codec videoSender(160, 120);
+        sender.setPrepareMedia([&](const QString &, const auto &connection, bool offerer) {
+            if (!offerer)
+                return false;
+            rtc::Description::Audio audioDesc("audio", rtc::Description::Direction::SendOnly);
+            audioDesc.addOpusCodec(111);
+            audioDesc.addSSRC(1111, "audio");
+            audio = connection->addTrack(audioDesc);
+            audio->setMediaHandler(std::make_shared<rtc::OpusRtpPacketizer>(
+                std::make_shared<rtc::RtpPacketizationConfig>(1111, "audio", 111, 48000)));
+            rtc::Description::Video videoDesc("video", rtc::Description::Direction::SendOnly);
+            videoDesc.addH264Codec(96);
+            videoDesc.addSSRC(2222, "video");
+            video = connection->addTrack(videoDesc);
+            video->setMediaHandler(std::make_shared<rtc::H264RtpPacketizer>(
+                rtc::NalUnit::Separator::StartSequence,
+                std::make_shared<rtc::RtpPacketizationConfig>(2222, "video", 96, 90000)));
+            return true;
+        });
+        QObject::connect(&receiver, &PeerManager::remoteTrackReady, &receiver,
+                         [&](const QString &, const std::shared_ptr<rtc::Track> &track) {
+                             remoteTracks.push_back(track);
+                             if (track->mid() == "audio") {
+                                 track->setMediaHandler(std::make_shared<rtc::RtpDepacketizer>(48000));
+                                 track->onFrame([state](rtc::binary bytes, rtc::FrameInfo) {
+                                     try {
+                                         const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
+                                         if (state->audioReceiver.decode({data, bytes.size()}).size() ==
+                                             OpusCodec::FrameSamples)
+                                             ++state->audioFrames;
+                                     } catch (...) {
+                                         state->failed = true;
+                                     }
+                                 });
+                             } else if (track->mid() == "video") {
+                                 track->setMediaHandler(std::make_shared<rtc::H264RtpDepacketizer>());
+                                 track->onFrame([state](rtc::binary bytes, rtc::FrameInfo) {
+                                     try {
+                                         const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
+                                         auto frame = state->videoReceiver.decode({data, bytes.size()});
+                                         if (frame.width == 160 && frame.height == 120)
+                                             ++state->videoFrames;
+                                     } catch (...) {
+                                         state->failed = true;
+                                     }
+                                 });
+                             }
+                         });
+        QVERIFY(sender.createPeer("receiver"));
+        QVERIFY(receiver.createPeer("sender"));
+        sender.createOffer("receiver");
+        QTRY_VERIFY_WITH_TIMEOUT(audio && video && audio->isOpen() && video->isOpen() && remoteTracks.size() == 2,
+                                 15000);
+        const std::vector<std::int16_t> pcm(OpusCodec::FrameSamples, 1000);
+        const std::vector<std::uint8_t> pixels(160 * 120 * 3 / 2, 128);
+        const auto opus = audioSender.encode(pcm);
+        const auto h264 = videoSender.encode(pixels);
+        QVERIFY(!h264.empty());
+        audio->sendFrame(reinterpret_cast<const std::byte *>(opus.data()), opus.size(), rtc::FrameInfo(960));
+        video->sendFrame(reinterpret_cast<const std::byte *>(h264.data()), h264.size(), rtc::FrameInfo(3000));
+        QTRY_VERIFY_WITH_TIMEOUT(state->audioFrames == 1 && state->videoFrames == 1, 5000);
+        QVERIFY(!state->failed);
+        sender.closeAll();
+        receiver.closeAll();
+    }
+
     void sendTracksAndReconnect() {
         PeerManager sender, receiver;
         rtc::Configuration config;

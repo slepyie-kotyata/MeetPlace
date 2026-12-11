@@ -19,8 +19,10 @@ source. This note is not a complete distribution or patent review.
 Build and run the tests with the normal project CMake and CTest commands. The
 codec test needs no devices, external FFmpeg or network after dependencies have
 been fetched. macOS has been tested locally; Windows and Linux builds still need
-CI confirmation. Real WebRTC codec streams and end-to-end media are not yet
-validated.
+CI confirmation. `media-track-tests` also sends one real encoded Opus packet
+and one H.264 access unit through two local PeerManagers, then decodes each on
+the receiver. This is one-way only and does not validate continuous streams,
+timestamp progression, bidirectional SDP, loss, signaling or end-to-end media.
 
 OpenH264 2.5.0 is fetched at commit `8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0`.
 As upstream has no CMake project, `cmake/OpenH264.cmake` builds the portable C++
