@@ -16,7 +16,7 @@ Rectangle {
     bottomLeftRadius: 12
     clip: true
 
-    color: chat.currentTokens.colors.primaryColor
+    color: chat.currentTokens.colors.panelColor
 
     ListModel {
         id: messagesModel
@@ -136,7 +136,7 @@ Rectangle {
                 anchors.left: isOutgoing ? undefined : parent.left
 
                 color: isOutgoing
-                    ? chat.currentTokens.colors.panelColor
+                    ? chat.currentTokens.colors.primaryColor
                     : chat.currentTokens.colors.borderColor
 
                 Text {

@@ -149,6 +149,12 @@ Rectangle {
         }
     }
 
+    readonly property real callBarRightEdge:
+            (videoCallScreen.width + callBar.width) / 2
+
+    readonly property bool canExtendDrawerToBottom:
+            videoCallScreen.width - sideDrawer.targetWidth >= callBarRightEdge + 12
+
     onPageCountChanged: {
         if (currentPage > pageCount - 1) {
             currentPage = Math.max(0, pageCount - 1)
@@ -205,11 +211,10 @@ Rectangle {
 
             anchors {
                 right: parent.right
-                rightMargin: 0
                 top: infoBar.bottom
-                bottom: callBar.top
                 topMargin: 12
-                bottomMargin: 12
+                bottom: videoCallScreen.canExtendDrawerToBottom ? parent.bottom : callBar.top
+                bottomMargin: videoCallScreen.canExtendDrawerToBottom ? 20 : 12
             }
 
             Behavior on width {

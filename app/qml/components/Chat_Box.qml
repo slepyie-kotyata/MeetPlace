@@ -17,7 +17,7 @@ Rectangle {
     radius: 16
     clip: true
 
-    color: chatBox.currentTokens.colors.primaryColor
+    color: chatBox.currentTokens.colors.panelColor
     border.width: 1
     border.color: chatBox.currentTokens.colors.subtextColor
 

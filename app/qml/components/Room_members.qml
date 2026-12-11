@@ -16,7 +16,7 @@ Rectangle {
     bottomLeftRadius: 12
     clip: true
 
-    color: roomMembers.currentTokens.colors.primaryColor
+    color: roomMembers.currentTokens.colors.panelColor
 
     ListModel {
         id: membersModel
@@ -128,7 +128,7 @@ Rectangle {
             width: membersList.width
             height: 52
             radius: 12
-            color: roomMembers.currentTokens.colors.backgroundColor
+            color: roomMembers.currentTokens.colors.primaryColor
 
             readonly property string initialLetter: {
                 const trimmed = (model.nickname || "").trim()
