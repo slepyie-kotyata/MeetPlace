@@ -92,6 +92,24 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(libdatachannel)
 
+# Keep upstream Opus tests out of our CTest suite without changing the
+# project's BUILD_TESTING setting (Opus also consults that variable).
+function(meetplace_add_opus)
+    set(BUILD_TESTING OFF)
+    set(BUILD_SHARED_LIBS OFF)
+    set(OPUS_BUILD_PROGRAMS OFF)
+    set(OPUS_BUILD_TESTING OFF)
+    set(OPUS_BUILD_SHARED_LIBRARY OFF)
+    # Avoid upstream ARM runtime-detection configuration failures for the PoC.
+    set(OPUS_DISABLE_INTRINSICS ON)
+    FetchContent_Declare(opus_source
+        GIT_REPOSITORY https://github.com/xiph/opus.git
+        GIT_TAG 5ec2f3c915d0529b94a3a302969c673531654824
+    )
+    FetchContent_MakeAvailable(opus_source)
+endfunction()
+meetplace_add_opus()
+
 # Project modules
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/importedcontent/CMakeLists.txt")

@@ -23,3 +23,7 @@ add_test(NAME call-tests COMMAND call-tests)
 qt_add_executable(media-track-tests MediaTrackTest.cpp)
 target_link_libraries(media-track-tests PRIVATE Qt6::Test core)
 add_test(NAME media-track-tests COMMAND media-track-tests)
+
+qt_add_executable(opus-codec-tests OpusCodecTest.cpp)
+target_link_libraries(opus-codec-tests PRIVATE Qt6::Test core)
+add_test(NAME opus-codec-tests COMMAND opus-codec-tests)

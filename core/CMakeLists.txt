@@ -2,6 +2,7 @@ qt_add_library(core STATIC
 call/CallController.h
 media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
+media/OpusCodec.h media/OpusCodec.cpp
 models/PeerModel.h models/PeerModel.cpp
 call/PeerManager.h call/PeerManager.cpp)
 
@@ -24,4 +25,5 @@ target_link_libraries(core PUBLIC
     Qt6::Multimedia
     Qt6::WebSockets
     LibDataChannel::LibDataChannel
+    Opus::opus
 )
