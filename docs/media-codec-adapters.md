@@ -21,8 +21,12 @@ codec test needs no devices, external FFmpeg or network after dependencies have
 been fetched. macOS has been tested locally; Windows and Linux builds still need
 CI confirmation. `media-track-tests` also sends one real encoded Opus packet
 and one H.264 access unit through two local PeerManagers, then decodes each on
-the receiver. This is one-way only and does not validate continuous streams,
-timestamp progression, bidirectional SDP, loss, signaling or end-to-end media.
+the receiver. `bidirectional-codec-tests` additionally exchanges five real
+frames in each direction on sendrecv tracks, checks timestamps, keyframes,
+SPS/PPS and reconnects once. Its fixed H.264 SDP profile-level-id `42c00d`
+matches the SPS of the tested 160x120/30 fps encoder; it is not a general
+negotiation policy. Neither test validates packet loss, signaling, devices,
+TURN, real-time pacing, long calls or end-to-end media.
 
 OpenH264 2.5.0 is fetched at commit `8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0`.
 As upstream has no CMake project, `cmake/OpenH264.cmake` builds the portable C++

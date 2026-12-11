@@ -31,3 +31,7 @@ add_test(NAME opus-codec-tests COMMAND opus-codec-tests)
 qt_add_executable(h264-codec-tests H264CodecTest.cpp)
 target_link_libraries(h264-codec-tests PRIVATE Qt6::Test core)
 add_test(NAME h264-codec-tests COMMAND h264-codec-tests)
+
+qt_add_executable(bidirectional-codec-tests BidirectionalCodecTest.cpp)
+target_link_libraries(bidirectional-codec-tests PRIVATE Qt6::Test core)
+add_test(NAME bidirectional-codec-tests COMMAND bidirectional-codec-tests)
