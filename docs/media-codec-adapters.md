@@ -42,3 +42,12 @@ frame, possibly empty when the encoder skips a frame. It decodes an access unit
 into owned I420 pixels, and provides an explicit keyframe request. Instances are
 stateful and single-threaded. Packet loss, keyframe signaling, negotiation,
 device formats and multi-platform packaging are outside this adapter.
+
+`VideoFrameConverter` is an experimental CPU fallback between `QVideoFrame`
+and tightly packed I420. The capture path goes through Qt's `toImage()` and
+RGBA8888, then converts to limited-range BT.601; the output path copies I420
+into an owned Qt frame with BT.601/video-range metadata. It rejects odd
+dimensions and frames outside 16–4096 pixels. This path copies and converts
+whole frames and is not yet connected to devices, a worker queue or QML. Qt
+backend color conversion, GPU-backed frames, rotation and performance require
+real-device testing on all platforms.

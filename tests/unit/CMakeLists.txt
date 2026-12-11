@@ -35,3 +35,7 @@ add_test(NAME h264-codec-tests COMMAND h264-codec-tests)
 qt_add_executable(bidirectional-codec-tests BidirectionalCodecTest.cpp)
 target_link_libraries(bidirectional-codec-tests PRIVATE Qt6::Test core)
 add_test(NAME bidirectional-codec-tests COMMAND bidirectional-codec-tests)
+
+qt_add_executable(video-frame-converter-tests VideoFrameConverterTest.cpp)
+target_link_libraries(video-frame-converter-tests PRIVATE Qt6::Test core)
+add_test(NAME video-frame-converter-tests COMMAND video-frame-converter-tests)
