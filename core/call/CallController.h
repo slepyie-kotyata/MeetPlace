@@ -11,16 +11,7 @@
 
 class CallController : public QObject {
     Q_OBJECT
-    enum ConnState {
-        Idle,
-        Connecting,
-        JoinedRoom,
-        Negotiating,
-        Connected,
-        Disconnected,
-        Reconnecting,
-        Error
-    };
+    enum ConnState { Idle, Connecting, JoinedRoom, Negotiating, Connected, Disconnected, Reconnecting, Error };
     Q_ENUM(ConnState)
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
@@ -37,6 +28,7 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
+
   public:
     CallController(QObject *parent = nullptr);
     ConnState getState() const;
@@ -51,7 +43,7 @@ class CallController : public QObject {
     void cameraToggleConfirmed(bool enable);
     void mediaError(const QString code, const QString msg);
   private slots:
-    //для WebSockets
+    // для WebSockets
     void handleMessage(const QJsonObject &message);
     void handleSocketDisconnected();
     void handleError(const QString &errorStr);
@@ -60,6 +52,7 @@ class CallController : public QObject {
     void handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid);
     void handlePeerStateChanged(const QString &peerId, const QString &state);
     void handlePeerError(const QString &peerId, const QString &message);
+
   private:
     QString id;
     ConnState connState;
@@ -70,7 +63,7 @@ class CallController : public QObject {
     PeerModel *peerModel;
     QHash<QString, QString> peerStates;
 
-    //контроллеры
+    // контроллеры
     void handleJoined(const QJsonObject &message);
     void handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message);
     void handlePeerLeft(const QString &peerId, const QJsonObject &message);

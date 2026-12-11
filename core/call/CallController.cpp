@@ -33,13 +33,13 @@ CallController::CallController(QObject *parent)
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
     peerManager = new PeerManager(this);
-        
+
     connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
     connect(peerManager, &PeerManager::localDescriptionReady, this, &CallController::handleLocalDescriptionReady);
     connect(peerManager, &PeerManager::localIceCandidateReady, this, &CallController::handleLocalIceCandidateReady);
-    connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);  
+    connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);
     connect(peerManager, &PeerManager::peerError, this, &CallController::handlePeerError);
 };
 
@@ -136,7 +136,7 @@ void CallController::handleOffer(const QString &peerId, const QJsonObject &messa
         qWarning() << "Received invalid offer";
         return;
     }
-    
+
     if (!createPeerForParticipant(peerId, false)) {
         qWarning() << "Failed to create peer for offer:" << peerId;
         return;
@@ -187,7 +187,7 @@ void CallController::handleError(const QString &errorStr) {
     setState(Error);
 };
 
-//ЖИЗНЬ ЗВОНКА
+// ЖИЗНЬ ЗВОНКА
 void CallController::sendPeerMessage(const QString &to, const QJsonObject &message) {
     // if (!roomJoined) {
     //     return;
@@ -228,13 +228,11 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
 
 void CallController::handlePeerError(const QString &peerId, const QString &message) {
     peerStates[peerId] = "failed";
-    emit errorOccurred(
-        "peer_error",
-        QString("Peer %1: %2").arg(peerId, message)
-    );
+    emit errorOccurred("peer_error", QString("Peer %1: %2").arg(peerId, message));
 };
 
-void CallController::handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid) {
+void CallController::handleLocalIceCandidateReady(const QString &peerId, const QString &candidate,
+                                                  const QString &sdpMid) {
     // if (!roomJoined) { return; }
     QJsonObject message;
     message["type"] = "ice";
@@ -259,7 +257,6 @@ void CallController::clearPeerConnections() {
     }
     peerStates.clear();
 };
-
 
 void CallController::joinCall(const QString &roomId, const QString &peerId) {
     setState(Connecting);
