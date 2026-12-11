@@ -249,6 +249,17 @@ void CallController::handleLocalDescriptionReady(const QString &peerId, const QS
     sendPeerMessage(peerId, message);
 }
 
+void CallController::handleSocketDisconnected() {
+    clearPeerConnections();
+    // if (intentionalLeave) {
+    //     intentionalLeave = false;
+    //     return;
+    // }
+    if (connState != Error) {
+        setState(Disconnected);
+    }
+}
+
 void CallController::clearPeerConnections() {
     const auto peerIds = peerStates.keys();
     peerManager->closeAll();
