@@ -13,32 +13,44 @@ permissions:
 
 jobs:
   verify:
-    name: Verify CI
+    name: Verify release target
     if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
 
-      - name: Require successful Client CI for this commit
+      - name: Validate main and release version
+        id: target
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          RELEASE_SHA=$(git rev-parse HEAD)
-          gh run list \
-            --repo "$GH_REPOSITORY" \
-            --workflow client-ci.yml \
-            --commit "$RELEASE_SHA" \
-            --status success \
-            --limit 1 \
-            --json databaseId \
-            --jq 'if length > 0 then .[0].databaseId else error("Client CI has not passed for this release commit") end'
+          set -euo pipefail
+          release_sha=$(git rev-parse HEAD)
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          main_sha=$(git rev-parse refs/remotes/origin/main)
+          if [ "$release_sha" != "$main_sha" ]; then
+            echo "Release tag must point to the current main commit" >&2
+            exit 1
+          fi
+          version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          test -n "$version"
+          test "$RELEASE_TAG" = "v$version"
+          echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: Full release CI
+    needs: verify
+    uses: ./.github/workflows/client-ci.yml
+    with:
+      ref: ${{ needs.verify.outputs.sha }}
 
   build:
     name: Release (${{ matrix.os }})
-    needs: verify
+    needs: [verify, ci]
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ needs.verify.outputs.sha }}
 
       - name: Read and validate project version
         id: project
