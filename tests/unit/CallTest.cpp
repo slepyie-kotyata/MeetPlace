@@ -1,12 +1,12 @@
-#include "call/PeerManager.h"
 #include "call/CallController.h"
-#include "net/SignalClient.h"
+#include "call/PeerManager.h"
 #include "models/PeerModel.h"
+#include "net/SignalClient.h"
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWebSocketServer>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <atomic>
 
 class CallTest : public QObject {
@@ -18,7 +18,8 @@ class CallTest : public QObject {
         QSignalSpy messages(&client, &SignalClient::messageReceived);
         QVERIFY(QMetaObject::invokeMethod(&client, "onMessageReceived", Q_ARG(QString, QStringLiteral("{"))));
         QVERIFY(QMetaObject::invokeMethod(&client, "onMessageReceived", Q_ARG(QString, QStringLiteral("[]"))));
-        QVERIFY(QMetaObject::invokeMethod(&client, "onMessageReceived", Q_ARG(QString, QStringLiteral("{\"type\":\"joined\"}"))));
+        QVERIFY(QMetaObject::invokeMethod(&client, "onMessageReceived",
+                                          Q_ARG(QString, QStringLiteral("{\"type\":\"joined\"}"))));
         QCOMPARE(errors.size(), 2);
         QCOMPARE(messages.size(), 1);
     }
@@ -37,12 +38,21 @@ class CallTest : public QObject {
         QVERIFY(socket);
         QSignalSpy outgoing(socket, &QWebSocket::textMessageReceived);
         // Test message dispatch without requiring a server-side implementation.
-        QVERIFY(QMetaObject::invokeMethod(&controller, "handleMessage", Q_ARG(QJsonObject, (QJsonObject{{"type", "joined"}}))));
-        QVERIFY(QMetaObject::invokeMethod(&controller, "handleMessage", Q_ARG(QJsonObject, (QJsonObject{{"type", "peer-joined"}, {"peer_id", "remote"}, {"name", "Peer"}}))));
+        QVERIFY(QMetaObject::invokeMethod(&controller, "handleMessage",
+                                          Q_ARG(QJsonObject, (QJsonObject{{"type", "joined"}}))));
+        QVERIFY(QMetaObject::invokeMethod(
+            &controller, "handleMessage",
+            Q_ARG(QJsonObject, (QJsonObject{{"type", "peer-joined"}, {"peer_id", "remote"}, {"name", "Peer"}}))));
         QCOMPARE(model->rowCount(), 1);
-        QVERIFY(QMetaObject::invokeMethod(&controller, "handleMessage", Q_ARG(QJsonObject, (QJsonObject{{"type", "state-changed"}, {"peer_id", "remote"}, {"media", "audio"}, {"enabled", true}}))));
+        QVERIFY(QMetaObject::invokeMethod(
+            &controller, "handleMessage",
+            Q_ARG(QJsonObject,
+                  (QJsonObject{
+                      {"type", "state-changed"}, {"peer_id", "remote"}, {"media", "audio"}, {"enabled", true}}))));
         QCOMPARE(model->data(model->index(0), PeerModel::MicRole).toBool(), true);
-        QVERIFY(QMetaObject::invokeMethod(&controller, "handleLocalDescriptionReady", Q_ARG(QString, QStringLiteral("remote")), Q_ARG(QString, QStringLiteral("offer")), Q_ARG(QString, QStringLiteral("sdp-fixture"))));
+        QVERIFY(QMetaObject::invokeMethod(
+            &controller, "handleLocalDescriptionReady", Q_ARG(QString, QStringLiteral("remote")),
+            Q_ARG(QString, QStringLiteral("offer")), Q_ARG(QString, QStringLiteral("sdp-fixture"))));
         QTRY_COMPARE(outgoing.size(), 1);
         const auto message = QJsonDocument::fromJson(outgoing.takeFirst().at(0).toString().toUtf8()).object();
         QCOMPARE(message.value("target_id").toString(), QStringLiteral("remote"));
@@ -62,7 +72,8 @@ class CallTest : public QObject {
         QVERIFY(manager.createPeer("a"));
         QVERIFY(!manager.setConfiguration(config));
         QSignalSpy errors(&manager, &PeerManager::peerError);
-        for (int i = 0; i < 257; ++i) manager.handleIce("a", "candidate", "0");
+        for (int i = 0; i < 257; ++i)
+            manager.handleIce("a", "candidate", "0");
         QCOMPARE(errors.size(), 1);
         manager.removePeer("a");
         manager.handleIce("a", "candidate", "0");
@@ -80,19 +91,25 @@ class CallTest : public QObject {
                         std::atomic_bool &received, const std::string &expected) {
             channel->onOpen([&open]() { open = true; });
             channel->onMessage([&received, expected](rtc::message_variant message) {
-                if (auto text = std::get_if<std::string>(&message); text && *text == expected) received = true;
+                if (auto text = std::get_if<std::string>(&message); text && *text == expected)
+                    received = true;
             });
         };
         QObject::connect(&a, &PeerManager::localDescriptionReady, &b,
                          [&b](const QString &, const QString &, const QString &sdp) { b.handleOffer("a", sdp); });
         QObject::connect(&b, &PeerManager::localDescriptionReady, &a,
                          [&a](const QString &, const QString &, const QString &sdp) { a.handleAnswer("b", sdp); });
-        QObject::connect(&a, &PeerManager::localIceCandidateReady, &b,
-                         [&b](const QString &, const QString &candidate, const QString &mid) { b.handleIce("a", candidate, mid); });
-        QObject::connect(&b, &PeerManager::localIceCandidateReady, &a,
-                         [&a](const QString &, const QString &candidate, const QString &mid) { a.handleIce("b", candidate, mid); });
+        QObject::connect(
+            &a, &PeerManager::localIceCandidateReady, &b,
+            [&b](const QString &, const QString &candidate, const QString &mid) { b.handleIce("a", candidate, mid); });
+        QObject::connect(
+            &b, &PeerManager::localIceCandidateReady, &a,
+            [&a](const QString &, const QString &candidate, const QString &mid) { a.handleIce("b", candidate, mid); });
         for (int round = 0; round < 2; ++round) {
-            gotA = false; gotB = false; openA = false; openB = false;
+            gotA = false;
+            gotB = false;
+            openA = false;
+            openB = false;
             auto left = a.createPeer("b");
             auto right = b.createPeer("a");
             QVERIFY(left && right);
@@ -111,8 +128,10 @@ class CallTest : public QObject {
             QTRY_VERIFY_WITH_TIMEOUT(gotB, 5000);
             QVERIFY(incoming->send(std::string("pong")));
             QTRY_VERIFY_WITH_TIMEOUT(gotA, 5000);
-            a.closeAll(); b.closeAll();
-            outgoing.reset(); incoming.reset();
+            a.closeAll();
+            b.closeAll();
+            outgoing.reset();
+            incoming.reset();
         }
     }
 };
