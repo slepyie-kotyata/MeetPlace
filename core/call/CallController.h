@@ -1,9 +1,9 @@
 #ifndef CALLCONTROLLER_H
 #define CALLCONTROLLER_H
 
+#include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
-#include "call/PeerManager.h"
 #include <QObject>
 #include <QString>
 #include <qobject.h>
@@ -59,7 +59,7 @@ class CallController : public QObject {
     PeerModel *peerModel;
     QHash<QString, QString> peerStates;
     void createPeerForParticipant(const QString &peerId, bool initiateOffer);
-    
+
     void setState(ConnState state);
 };
 #endif

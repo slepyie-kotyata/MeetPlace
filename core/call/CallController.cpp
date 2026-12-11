@@ -1,7 +1,7 @@
 #include "CallController.h"
+#include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
-#include "call/PeerManager.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -34,8 +34,6 @@ CallController::CallController(QObject *parent)
     : QObject(parent), connState(Idle), micEnabled(false), cameraEnabled(false) {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
-    peerManager = new PeerManager(this);
-    
     connect(sigClient, &SignalClient::socketDisconnected, this, [this]() { setState(Idle); });
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
