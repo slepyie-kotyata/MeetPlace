@@ -3,6 +3,7 @@ call/CallController.h
 media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
 media/OpusCodec.h media/OpusCodec.cpp
+media/H264Codec.h media/H264Codec.cpp
 models/PeerModel.h models/PeerModel.cpp
 call/PeerManager.h call/PeerManager.cpp)
 
@@ -26,4 +27,5 @@ target_link_libraries(core PUBLIC
     Qt6::WebSockets
     LibDataChannel::LibDataChannel
     Opus::opus
+    meetplace_openh264
 )

@@ -19,5 +19,20 @@ source. This note is not a complete distribution or patent review.
 Build and run the tests with the normal project CMake and CTest commands. The
 codec test needs no devices, external FFmpeg or network after dependencies have
 been fetched. macOS has been tested locally; Windows and Linux builds still need
-CI confirmation. OpenH264, real WebRTC codec streams and end-to-end media are
-not yet implemented or validated.
+CI confirmation. Real WebRTC codec streams and end-to-end media are not yet
+validated.
+
+OpenH264 2.5.0 is fetched at commit `8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0`.
+As upstream has no CMake project, `cmake/OpenH264.cmake` builds the portable C++
+sources from its pinned Meson manifests as separate modules. Assembly and SIMD
+optimizations are intentionally omitted; performance and all platform builds
+must be checked before adopting this approach. The upstream source uses a
+BSD-style license; see `LICENSE`. Building from source does not confer Cisco's
+binary distribution patent coverage. H.264 patent and distribution obligations
+must be reviewed separately before distribution.
+
+`H264Codec` accepts tightly packed I420 and emits one Annex B access unit per
+frame, possibly empty when the encoder skips a frame. It decodes an access unit
+into owned I420 pixels, and provides an explicit keyframe request. Instances are
+stateful and single-threaded. Packet loss, keyframe signaling, negotiation,
+device formats and multi-platform packaging are outside this adapter.

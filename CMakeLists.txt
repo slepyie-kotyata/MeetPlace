@@ -110,6 +110,15 @@ function(meetplace_add_opus)
 endfunction()
 meetplace_add_opus()
 
+# OpenH264 has no upstream CMake build. This PoC builds its portable C++
+# sources, without platform assembly, from the pinned upstream source lists.
+FetchContent_Declare(openh264_source
+    GIT_REPOSITORY https://github.com/cisco/openh264.git
+    GIT_TAG 8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0
+)
+FetchContent_MakeAvailable(openh264_source)
+include(cmake/OpenH264.cmake)
+
 # Project modules
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/importedcontent/CMakeLists.txt")
