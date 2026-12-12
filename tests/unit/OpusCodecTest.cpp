@@ -1,12 +1,28 @@
 #include "media/OpusCodec.h"
+#include "media/OpusReceiveDecoder.h"
 
 #include <QTest>
 #include <cmath>
 #include <stdexcept>
+#include <thread>
 
 class OpusCodecTest : public QObject {
     Q_OBJECT
   private slots:
+    void closeDuringDecode() {
+        OpusCodec sender;
+        const auto packet = sender.encode(std::vector<std::int16_t>(OpusCodec::FrameSamples, 1000));
+        auto receiver = std::make_shared<OpusReceiveDecoder>();
+        std::thread worker([receiver, packet] {
+            for (int i = 0; i < 100; ++i)
+                if (!receiver->decode(packet))
+                    break;
+        });
+        receiver->close();
+        worker.join();
+        QVERIFY(!receiver->decode(packet));
+        receiver->close();
+    }
     void roundTrip() {
         OpusCodec sender, receiver;
         std::vector<std::int16_t> input(OpusCodec::FrameSamples);
