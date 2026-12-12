@@ -48,6 +48,7 @@ func (h *Hub) HandleMessages(peer *Peer, message Message) {
 		message.PeerID = peer.id
 		target.outgoing <- message
 	case StateChanged:
+		message.PeerID = peer.id
 		peer.Broadcast(message)
 	default:
 		peer.outgoing <- Message{
