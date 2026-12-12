@@ -37,6 +37,13 @@ class SignalingFixture : public QWebSocketServer {
             });
             connect(socket, &QWebSocket::textMessageReceived, this, [this, id](const QString &text) {
                 auto message = QJsonDocument::fromJson(text.toUtf8()).object();
+                if (message.value("type") == QStringLiteral("state-changed")) {
+                    // Match deployed signaling, which forwards this message unchanged.
+                    for (auto it = peers.cbegin(); it != peers.cend(); ++it)
+                        if (it.key() != id)
+                            send(it.value(), message);
+                    return;
+                }
                 if (auto *target = peers.value(message.value("target_id").toString())) {
                     message["peer_id"] = id;
                     send(target, message);
@@ -113,6 +120,12 @@ class CallMediaTest : public QObject {
         const auto room = a.newRoomId();
         a.joinCall(room, "user1");
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
+        a.micToggleConfirmed(true);
+        a.cameraToggleConfirmed(true);
+        const auto remoteState = [](const CallController &call, PeerModel::PeerRoles role) {
+            const auto *model = call.participants();
+            return model->data(model->index(0, 0), role).toBool();
+        };
         for (int round = 0; round < 2; ++round) {
             audioAtA.clear();
             audioAtB.clear();
@@ -130,10 +143,14 @@ class CallMediaTest : public QObject {
                     QCOMPARE(remote.type(), rtc::Candidate::Type::Relayed);
                 }
             }
-            a.micToggleConfirmed(true);
+            QTRY_VERIFY(remoteState(b, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(b, PeerModel::CameraRole));
+            QVERIFY(!remoteState(a, PeerModel::MicRole));
+            QVERIFY(!remoteState(a, PeerModel::CameraRole));
             b.micToggleConfirmed(true);
-            a.cameraToggleConfirmed(true);
             b.cameraToggleConfirmed(true);
+            QTRY_VERIFY(remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(a, PeerModel::CameraRole));
             for (int i = 0; i < 100; ++i) {
                 emit audioA.pcmAvailable(pcm, format);
                 emit audioB.pcmAvailable(pcm, format);
@@ -159,6 +176,23 @@ class CallMediaTest : public QObject {
             QVERIFY(mediaB.localVideoAvailable());
             QVERIFY(mediaA.remoteVideoAvailable());
             QVERIFY(mediaB.remoteVideoAvailable());
+            b.micToggleConfirmed(false);
+            b.cameraToggleConfirmed(false);
+            QTRY_VERIFY(!remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(!remoteState(a, PeerModel::CameraRole));
+            QTRY_VERIFY(!mediaA.remoteVideoAvailable());
+            QVERIFY(mediaB.remoteVideoAvailable());
+
+            b.micToggleConfirmed(true);
+            b.cameraToggleConfirmed(true);
+            QTRY_VERIFY(remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(a, PeerModel::CameraRole));
+            QVERIFY(!mediaA.remoteVideoAvailable());
+            for (int attempt = 0; attempt < 30 && !mediaA.remoteVideoAvailable(); ++attempt) {
+                emit cameraB.videoFrameAvailable(frame);
+                QTest::qWait(35);
+            }
+            QVERIFY(mediaA.remoteVideoAvailable());
             b.leaveCall();
             QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
             QVERIFY(!mediaA.remoteVideoAvailable());

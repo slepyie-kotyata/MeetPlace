@@ -65,7 +65,7 @@ void CallController::handleMessage(const QJsonObject &message) {
         handlePeerLeft(id, message);
         break;
     case MessageType::StateChanged: {
-        handleStateChanged(id, name, message);
+        handleStateChanged(id, message);
         break;
     }
     case MessageType::Offer:
@@ -129,12 +129,15 @@ void CallController::handlePeerLeft(const QString &peerId, const QJsonObject &me
     emit peerLeft(peerId);
 };
 
-void CallController::handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message) {
+void CallController::handleStateChanged(const QString &peerId, const QJsonObject &message) {
+    if (!roomJoined || !peerStates.contains(peerId))
+        return;
     QString media = message.value("media").toString();
     bool isEnabled = message.value("enabled").toBool();
 
     if (media == "video") {
         peerModel->setPeerCamera(peerId, isEnabled);
+        emit peerCameraChanged(peerId, isEnabled);
     }
     if (media == "audio") {
         peerModel->setPeerMic(peerId, isEnabled);
@@ -246,6 +249,10 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
         return;
     peerStates[peerId] = state;
     updatePeerConnectionState();
+    if (state == "connected") {
+        sendMediaState(QStringLiteral("audio"), micEnabled);
+        sendMediaState(QStringLiteral("video"), cameraEnabled);
+    }
     qDebug() << "Peer state changed:" << peerId << state;
 };
 
@@ -416,25 +423,24 @@ void CallController::micToggleConfirmed(bool enable) {
     micEnabled = enable;
     emit micEnabledChanged(micEnabled);
 
-    QJsonObject msg;
-    msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["media"] = "audio";
-    msg["enabled"] = micEnabled;
-    if (roomJoined)
-        sigClient->sendJson(msg);
+    sendMediaState(QStringLiteral("audio"), enable);
 };
 
 void CallController::cameraToggleConfirmed(bool enable) {
     cameraEnabled = enable;
     emit cameraEnabledChanged(cameraEnabled);
 
-    QJsonObject msg;
-    msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["media"] = "video";
-    msg["enabled"] = cameraEnabled;
-    if (roomJoined)
-        sigClient->sendJson(msg);
+    sendMediaState(QStringLiteral("video"), enable);
 };
+
+void CallController::sendMediaState(const QString &media, bool enabled) {
+    // Older signaling servers forward state-changed unchanged.
+    if (roomJoined)
+        sigClient->sendJson({{"type", typeMap.key(MessageType::StateChanged)},
+                             {"peer_id", id},
+                             {"media", media},
+                             {"enabled", enabled}});
+}
 
 void CallController::mediaError(const QString code, const QString msg) {
     emit errorOccurred(code, msg);

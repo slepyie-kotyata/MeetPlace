@@ -32,6 +32,7 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
+    void peerCameraChanged(const QString &peerId, bool enabled);
     void roomJoinedChanged(bool joined);
 
   public:
@@ -89,7 +90,7 @@ class CallController : public QObject {
     void handleJoined(const QJsonObject &message);
     void handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message);
     void handlePeerLeft(const QString &peerId, const QJsonObject &message);
-    void handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handleStateChanged(const QString &peerId, const QJsonObject &message);
     void handleOffer(const QString &peerId, const QJsonObject &message);
     void handleAnswer(const QString &peerId, const QJsonObject &message);
     void handleIce(const QString &peerId, const QJsonObject &message);
@@ -97,6 +98,7 @@ class CallController : public QObject {
     // взаимодействие с PeerManager
     bool createPeerForParticipant(const QString &peerId, bool initiateOffer);
     void sendPeerMessage(const QString &to, const QJsonObject &message);
+    void sendMediaState(const QString &media, bool enabled);
     void clearPeerConnections();
     void updatePeerConnectionState();
     // статус

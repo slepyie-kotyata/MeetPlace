@@ -28,6 +28,7 @@ Rectangle {
         model: Call.participants
         delegate: QtObject {
             required property string name
+            required property bool isMicOn
         }
     }
 
@@ -348,7 +349,7 @@ Rectangle {
                                 readonly property bool isLocal: participantIndex === 0
                                 isDarkMode: videoCallScreen.isDarkMode
                                 userName: isLocal ? qsTr("Вы") : (videoCallScreen.remoteParticipant?.name || qsTr("Собеседник"))
-                                microphoneMuted: isLocal && !Call.micEnabled
+                                microphoneMuted: isLocal ? !Call.micEnabled : !videoCallScreen.remoteParticipant?.isMicOn
                                 videoVisible: isLocal ? CallMedia.localVideoAvailable : CallMedia.remoteVideoAvailable
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight

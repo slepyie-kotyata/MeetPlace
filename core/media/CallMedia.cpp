@@ -37,6 +37,7 @@ constexpr auto VideoProfile = "packetization-mode=1;profile-level-id=42c00d;leve
 struct EncodedVideo {
     rtc::binary bytes;
     quint32 timestamp;
+    quint64 generation;
 };
 
 struct VideoEncoder {
@@ -69,6 +70,9 @@ class VideoFeedback : public rtc::MediaHandler {
 struct VideoReceiver {
     H264Codec codec{Width, Height};
     std::mutex mutex;
+    // Older clients may send video without a camera-state message.
+    bool enabled = true;
+    quint64 generation = 0;
     QVideoFrame latest;
     std::weak_ptr<rtc::Track> track;
     std::chrono::steady_clock::time_point lastPli;
@@ -105,6 +109,7 @@ struct CallMedia::Impl {
     std::unordered_map<QString, std::unique_ptr<RemoteMedia>> peers;
     qint64 lastCapture = -1000;
     qint64 lastKeyframe = -1000;
+    quint64 captureGeneration = 0;
     bool inRoom = false;
 
     Impl(CallController &call, CallMedia &owner, AudioManager &audio, LocalCameraManager &camera)
@@ -187,13 +192,21 @@ struct CallMedia::Impl {
         peer->video->onFrame([state = peer->receiver](rtc::binary bytes, rtc::FrameInfo) {
             if (bytes.empty() || bytes.size() > 256 * 1024)
                 return;
+            quint64 generation;
+            {
+                std::lock_guard guard(state->mutex);
+                if (!state->enabled)
+                    return;
+                generation = state->generation;
+            }
             try {
                 const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
                 auto decoded = state->codec.decode({data, bytes.size()});
                 if (!decoded.pixels.empty()) {
                     auto frame = i420ToVideoFrame(decoded);
                     std::lock_guard guard(state->mutex);
-                    state->latest = std::move(frame);
+                    if (generation == state->generation)
+                        state->latest = std::move(frame);
                 }
             } catch (const std::exception &) {
                 const auto now = std::chrono::steady_clock::now();
@@ -236,7 +249,7 @@ struct CallMedia::Impl {
             lastKeyframe = lastCapture;
         }
         encoder->busy = true;
-        worker.start([state = encoder, owned = std::move(owned), timestamp] {
+        worker.start([state = encoder, owned = std::move(owned), timestamp, generation = captureGeneration] {
             try {
                 if (!state->codec)
                     state->codec = std::make_unique<H264Codec>(Width, Height, Fps);
@@ -247,7 +260,7 @@ struct CallMedia::Impl {
                 if (!bytes.empty()) {
                     const auto *begin = reinterpret_cast<const std::byte *>(bytes.data());
                     std::lock_guard guard(state->mutex);
-                    state->ready = EncodedVideo{rtc::binary(begin, begin + bytes.size()), timestamp};
+                    state->ready = EncodedVideo{rtc::binary(begin, begin + bytes.size()), timestamp, generation};
                 }
             } catch (const std::exception &) {
                 state->failed = true;
@@ -263,7 +276,7 @@ struct CallMedia::Impl {
             packet = std::exchange(encoder->ready, std::nullopt);
         }
         for (auto &[id, peer] : peers) {
-            if (packet && call.isCameraEnabled() && peer->video->isOpen()) {
+            if (packet && packet->generation == captureGeneration && call.isCameraEnabled() && peer->video->isOpen()) {
                 try {
                     peer->video->sendFrame(packet->bytes, rtc::FrameInfo(peer->videoBase + packet->timestamp));
                 } catch (const std::exception &) {
@@ -322,6 +335,20 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
         state.peers.erase(id);
         state.remote.setVideoFrame({});
     });
+    connect(&controller, &CallController::peerCameraChanged, this, [&state](const QString &id, bool enabled) {
+        const auto peer = state.peers.find(id);
+        if (peer != state.peers.end()) {
+            auto &receiver = *peer->second->receiver;
+            std::lock_guard guard(receiver.mutex);
+            if (receiver.enabled != enabled) {
+                receiver.enabled = enabled;
+                ++receiver.generation;
+                receiver.latest = {};
+            }
+        }
+        if (!enabled)
+            state.remote.setVideoFrame({});
+    });
     connect(&controller, &CallController::roomJoinedChanged, this,
             [&state](bool joined) { state.updateState(joined); });
     connect(&controller, &CallController::micToggleRequested, this, [&state](bool enabled) {
@@ -338,7 +365,8 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
     connect(&camera, &LocalCameraManager::mediaErrorOccurred, &controller, &CallController::mediaError);
     connect(&camera, &LocalCameraManager::videoFrameAvailable, this,
             [&state](const QVideoFrame &frame) { state.cameraFrame(frame); });
-    connect(&camera, &LocalCameraManager::cameraStateChanged, this, [&state](bool enabled) {
+    connect(&controller, &CallController::cameraEnabledChanged, this, [&state](bool enabled) {
+        ++state.captureGeneration;
         if (!enabled)
             state.local.setVideoFrame({});
         if (state.encoder)
