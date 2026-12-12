@@ -1,0 +1,39 @@
+#include "media/AudioCaptureEncoder.h"
+
+#include <exception>
+
+AudioCaptureEncoder::AudioCaptureEncoder(QObject *parent) : QObject(parent) {}
+
+void AudioCaptureEncoder::reset() {
+    ++generation;
+    converter.reset();
+    encoder.reset();
+    activeFormat = {};
+}
+
+void AudioCaptureEncoder::processPcm(const QByteArray &pcm, const QAudioFormat &format) {
+    if (pcm.isEmpty())
+        return;
+    try {
+        if (!converter || activeFormat != format) {
+            reset();
+            converter = std::make_unique<PcmConverter>(format);
+            encoder = std::make_unique<OpusFrameEncoder>();
+            activeFormat = format;
+        }
+        const auto samples = converter->convert(
+            {reinterpret_cast<const std::byte *>(pcm.constData()), static_cast<std::size_t>(pcm.size())});
+        const auto frames = encoder->push(samples);
+        const auto currentGeneration = generation;
+        for (const auto &frame : frames) {
+            emit packetReady(QByteArray(reinterpret_cast<const char *>(frame.packet.data()),
+                                        static_cast<qsizetype>(frame.packet.size())),
+                             frame.timestamp);
+            if (generation != currentGeneration)
+                break;
+        }
+    } catch (const std::exception &error) {
+        reset();
+        emit errorOccurred(QString::fromUtf8(error.what()));
+    }
+}

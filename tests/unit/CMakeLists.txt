@@ -55,3 +55,7 @@ add_test(NAME latest-video-frame-tests COMMAND latest-video-frame-tests)
 qt_add_executable(camera-frame-routing-tests CameraFrameRoutingTest.cpp)
 target_link_libraries(camera-frame-routing-tests PRIVATE Qt6::Test core)
 add_test(NAME camera-frame-routing-tests COMMAND camera-frame-routing-tests)
+
+qt_add_executable(audio-capture-encoder-tests AudioCaptureEncoderTest.cpp)
+target_link_libraries(audio-capture-encoder-tests PRIVATE Qt6::Test core)
+add_test(NAME audio-capture-encoder-tests COMMAND audio-capture-encoder-tests)

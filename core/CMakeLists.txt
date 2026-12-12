@@ -4,6 +4,7 @@ media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
 media/OpusCodec.h media/OpusCodec.cpp
 media/OpusFrameEncoder.h media/OpusFrameEncoder.cpp
+media/AudioCaptureEncoder.h media/AudioCaptureEncoder.cpp
 media/H264Codec.h media/H264Codec.cpp
 media/VideoFrameConverter.h media/VideoFrameConverter.cpp
 media/LatestVideoFrame.h media/LatestVideoFrame.cpp
