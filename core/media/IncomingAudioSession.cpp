@@ -15,9 +15,9 @@ bool IncomingAudioSession::start(const std::shared_ptr<rtc::Track> &track, const
         emit errorOccurred(QStringLiteral("Missing incoming audio track"));
         return false;
     }
-    if (!playback.start(device))
-        return false;
     mailbox = std::make_unique<AudioFrameMailbox>();
+    connect(mailbox.get(), &AudioFrameMailbox::frameReady, this,
+            [this](const QByteArray &, quint32 timestamp) { emit frameDecoded(timestamp); });
     if (!playback.setMailbox(mailbox.get())) {
         stop();
         return false;
@@ -28,7 +28,11 @@ bool IncomingAudioSession::start(const std::shared_ptr<rtc::Track> &track, const
         emit errorOccurred(QStringLiteral("Cannot attach incoming audio track"));
         return false;
     }
-    return true;
+    return setOutputDevice(device);
+}
+
+bool IncomingAudioSession::setOutputDevice(const QAudioDevice &device) {
+    return playback.start(device);
 }
 
 void IncomingAudioSession::stop() {

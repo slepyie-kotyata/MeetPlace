@@ -4,11 +4,32 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <stdexcept>
 
 class PcmConverterTest : public QObject {
     Q_OBJECT
   private slots:
+    void downsamplingSuppressesAliasing() {
+        QAudioFormat format;
+        format.setSampleRate(96000);
+        format.setChannelCount(1);
+        format.setSampleFormat(QAudioFormat::Int16);
+        const auto rms = [&format](int frequency) {
+            PcmConverter converter(format);
+            std::vector<std::int16_t> tone(4096);
+            for (std::size_t i = 0; i < tone.size(); ++i)
+                tone[i] = static_cast<std::int16_t>(12000 * std::sin(2 * std::numbers::pi * frequency * i / 96000));
+            const auto converted = converter.convert(std::as_bytes(std::span(tone)));
+            double squared = 0;
+            for (auto sample : std::span(converted).subspan(64))
+                squared += double(sample) * sample;
+            return std::sqrt(squared / (converted.size() - 64));
+        };
+        QVERIFY(rms(1000) > 8000);
+        QVERIFY(rms(36000) < 200);
+    }
+
     void splitInput() {
         QAudioFormat format;
         format.setSampleRate(44100);

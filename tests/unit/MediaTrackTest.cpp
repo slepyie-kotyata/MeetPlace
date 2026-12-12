@@ -111,7 +111,7 @@ class MediaTrackTest : public QObject {
         QVERIFY(incomingAudio && !incomingAudio->failed());
         // Saturate the Qt mailbox without processing its queued events, then
         // deliver another real Opus frame on the WebRTC callback thread.
-        QCOMPARE(AudioFrameMailbox::post(audioHandle, QByteArray(48000, '\0'), 0),
+        QCOMPARE(AudioFrameMailbox::post(audioHandle, QByteArray(AudioFrameMailbox::MaxQueuedBytes, '\0'), 0),
                  AudioFrameMailbox::PostResult::Queued);
         audio->sendFrame(reinterpret_cast<const std::byte *>(opus.data()), opus.size(), rtc::FrameInfo(1920));
         // Do not run the Qt event loop while waiting: it would drain the mailbox.

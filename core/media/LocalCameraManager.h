@@ -55,6 +55,9 @@ class LocalCameraManager : public QObject {
     void refreshCameraList();
     QCameraDevice findDevice(const QString &deviceId) const;
     bool openCamera(const QString &deviceId);
+    void startCapture(const QString &deviceId);
+    void closeCamera();
+    void updateCallState();
 
     QMediaDevices *m_devices = nullptr;
     QCamera *m_camera = nullptr;
@@ -63,6 +66,9 @@ class LocalCameraManager : public QObject {
     QPointer<QVideoSink> m_previewSink;
     QVariantList m_cameras;
     bool m_active = false;
+    bool m_previewRequested = false;
+    bool m_callRequested = false;
+    bool m_callCapturing = false;
     QString m_lastDeviceId; // последняя успешно открытая камера (для toggle)
     unsigned int m_requestGeneration = 0;
 };

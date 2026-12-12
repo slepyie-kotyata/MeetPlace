@@ -26,7 +26,7 @@ LocalCameraManager::LocalCameraManager(QObject *parent)
 }
 
 LocalCameraManager::~LocalCameraManager() {
-    stop();
+    closeCamera();
 }
 
 QVariantList LocalCameraManager::cameras() const {
@@ -57,6 +57,11 @@ void LocalCameraManager::setVideoSink(QVideoSink *sink) {
 }
 
 void LocalCameraManager::start(const QString &deviceId) {
+    m_previewRequested = true;
+    startCapture(deviceId);
+}
+
+void LocalCameraManager::startCapture(const QString &deviceId) {
     const auto generation = ++m_requestGeneration;
     QCameraPermission cameraPermission;
 
@@ -64,7 +69,7 @@ void LocalCameraManager::start(const QString &deviceId) {
     case Qt::PermissionStatus::Undetermined:
         qGuiApp->requestPermission(cameraPermission, this, [this, deviceId, generation] {
             if (generation == m_requestGeneration)
-                start(deviceId);
+                startCapture(deviceId);
         });
         return;
     case Qt::PermissionStatus::Denied:
@@ -87,54 +92,53 @@ bool LocalCameraManager::openCamera(const QString &deviceId) {
         return false;
     }
 
-    stop();
+    if (m_camera && m_camera->cameraDevice() == device) {
+        updateCallState();
+        return true;
+    }
+    closeCamera();
 
     m_camera = new QCamera(device, this);
     m_session->setCamera(m_camera);
+    connect(m_camera, &QCamera::activeChanged, this, [this](bool active) {
+        if (m_active != active) {
+            m_active = active;
+            emit activeChanged();
+        }
+        updateCallState();
+    });
     connect(m_camera, &QCamera::errorOccurred, this, [this](QCamera::Error error, const QString &errorString) {
         Q_UNUSED(error);
+        closeCamera();
         emit mediaErrorOccurred(QStringLiteral("open-failed"), errorString);
     });
-    m_camera->start();
-
-    m_active = true;
     m_lastDeviceId = QString::fromUtf8(device.id());
     emit selectedCameraChanged();
-    emit activeChanged();
     qDebug() << "Camera started:" << device.description()
              << "default format:" << m_camera->cameraFormat().pixelFormat();
+    m_camera->start();
     return true;
 }
 
 void LocalCameraManager::onCameraToggleRequested(bool enable) {
+    m_callRequested = enable;
     if (enable) {
-        if (m_camera) {
-            emit cameraStateChanged(true);
-            return;
-        }
-
-        QCameraPermission cameraPermission;
-        switch (qGuiApp->checkPermission(cameraPermission)) {
-        case Qt::PermissionStatus::Undetermined:
-            qGuiApp->requestPermission(cameraPermission, this, [this] { onCameraToggleRequested(true); });
-            return;
-        case Qt::PermissionStatus::Denied:
-            qWarning() << "Camera permission denied — check System Settings → Privacy → Camera";
-            emit mediaErrorOccurred(QStringLiteral("permission-denied"),
-                                    QStringLiteral("Нет доступа к камере (System Settings → Privacy → Camera)"));
-            return; // confirm не шлём
-        case Qt::PermissionStatus::Granted:
-            break;
-        }
-
-        if (openCamera(m_lastDeviceId))
-            emit cameraStateChanged(true);
-        return;
+        if (m_camera)
+            updateCallState();
+        else
+            startCapture(m_lastDeviceId);
+    } else if (!m_previewRequested) {
+        closeCamera();
+    } else {
+        updateCallState();
     }
+}
 
-    if (m_camera) {
-        stop();
-        emit cameraStateChanged(false);
+void LocalCameraManager::updateCallState() {
+    const bool capturing = m_active && m_callRequested;
+    if (m_callCapturing != capturing) {
+        m_callCapturing = capturing;
+        emit cameraStateChanged(capturing);
     }
 }
 
@@ -150,23 +154,36 @@ void LocalCameraManager::handleVideoInputsChanged() {
     });
     if (lost) {
         qWarning() << "Camera lost:" << activeId;
-        stop();
-        emit cameraStateChanged(false);
+        closeCamera();
+        m_lastDeviceId.clear();
         emit mediaErrorOccurred(QStringLiteral("device-lost"), QStringLiteral("Камера отключена: %1").arg(activeId));
+        if (m_previewRequested || m_callRequested)
+            startCapture({});
     }
 }
 
 void LocalCameraManager::stop() {
+    m_previewRequested = false;
+    if (!m_callRequested)
+        closeCamera();
+}
+
+void LocalCameraManager::closeCamera() {
     ++m_requestGeneration;
     if (!m_camera)
         return;
-    m_camera->stop();
-    m_session->setCamera(nullptr);
-    m_camera->deleteLater();
+    auto *camera = m_camera;
     m_camera = nullptr;
+    disconnect(camera, nullptr, this, nullptr);
+    camera->stop();
+    m_session->setCamera(nullptr);
+    camera->deleteLater();
 
-    m_active = false;
-    emit activeChanged();
+    if (m_active) {
+        m_active = false;
+        emit activeChanged();
+    }
+    updateCallState();
 }
 
 void LocalCameraManager::refreshCameraList() {

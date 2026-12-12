@@ -17,7 +17,8 @@ class AudioFrameMailboxTest : public QObject {
         QCOMPARE(accepted, AudioFrameMailbox::PostResult::Queued);
         QTRY_COMPARE(frames.size(), 1);
         QCOMPARE(frames[0][1].toUInt(), 960u);
-        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(48000, 'b'), 0), AudioFrameMailbox::PostResult::Queued);
+        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(AudioFrameMailbox::MaxQueuedBytes, 'b'), 0),
+                 AudioFrameMailbox::PostResult::Queued);
         QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(1, 'c'), 0), AudioFrameMailbox::PostResult::Full);
         mailbox->close();
         QCoreApplication::processEvents();

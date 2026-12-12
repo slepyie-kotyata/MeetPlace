@@ -20,10 +20,7 @@ void AudioCaptureEncoder::setAudioManager(AudioManager *manager) {
         return;
     pcmConnection = connect(manager, &AudioManager::pcmAvailable, this, &AudioCaptureEncoder::processPcm);
     inputConnection = connect(manager, &AudioManager::selectedInputChanged, this, &AudioCaptureEncoder::reset);
-    meterConnection = connect(manager, &AudioManager::meteringChanged, this, [this, manager] {
-        if (!manager->metering())
-            reset();
-    });
+    meterConnection = connect(manager, &AudioManager::captureStopped, this, &AudioCaptureEncoder::reset);
     destroyedConnection = connect(manager, &QObject::destroyed, this, &AudioCaptureEncoder::reset);
 }
 

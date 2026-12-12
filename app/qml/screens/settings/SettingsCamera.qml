@@ -16,7 +16,7 @@ Rectangle {
 
     Component.onCompleted: {
         LocalCameraManager.videoSink = previewOutput.videoSink
-        LocalCameraManager.start("")
+        LocalCameraManager.start(LocalCameraManager.selectedCameraId)
     }
     Component.onDestruction: {
         LocalCameraManager.stop()

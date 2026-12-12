@@ -14,6 +14,7 @@ class IncomingAudioSession : public QObject {
     bool start(const std::shared_ptr<rtc::Track> &track, const QAudioDevice &device);
     void stop();
     bool active() const;
+    bool setOutputDevice(const QAudioDevice &device);
 
   public slots:
     void setVolume(float volume);
@@ -21,6 +22,7 @@ class IncomingAudioSession : public QObject {
   signals:
     void errorOccurred(const QString &message);
     void audioDropped(qsizetype bytes);
+    void frameDecoded(quint32 timestamp);
 
   private:
     AudioPlayback playback;

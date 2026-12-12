@@ -3,13 +3,15 @@
 #include <QAudioDevice>
 #include <QByteArray>
 #include <QObject>
+#include <QTimer>
 #include <memory>
+#include <optional>
 
 class QAudioSink;
 class QIODevice;
 class AudioFrameMailbox;
 
-// Qt-thread-only playback prototype for 48 kHz mono PCM16.
+// Qt-thread-only playback of 48 kHz PCM16, with a bounded write queue.
 class AudioPlayback : public QObject {
     Q_OBJECT
   public:
@@ -30,8 +32,13 @@ class AudioPlayback : public QObject {
     void audioDropped(qsizetype bytes);
 
   private:
+    void writePending();
     std::unique_ptr<QAudioSink> sink;
     QIODevice *output = nullptr;
     float volume = 1.0f;
     QMetaObject::Connection mailboxConnection;
+    QTimer writer;
+    QByteArray pending;
+    std::optional<quint32> expectedTimestamp;
+    int channels = 1;
 };

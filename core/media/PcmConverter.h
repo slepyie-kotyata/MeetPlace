@@ -2,6 +2,7 @@
 
 #include <QAudioFormat>
 #include <QByteArray>
+#include <array>
 #include <span>
 #include <vector>
 
@@ -15,5 +16,8 @@ class PcmConverter {
     QAudioFormat format;
     QByteArray remainder;
     std::vector<float> samples;
+    static constexpr int FilterTaps = 41;
+    std::array<float, FilterTaps> filter{}, history{};
+    int filterCursor = 0;
     std::uint64_t phase = 0;
 };

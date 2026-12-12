@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 #include <stdexcept>
 
 namespace {
@@ -36,6 +37,21 @@ PcmConverter::PcmConverter(const QAudioFormat &format) : format(format) {
         (format.sampleFormat() != QAudioFormat::UInt8 && format.sampleFormat() != QAudioFormat::Int16 &&
          format.sampleFormat() != QAudioFormat::Int32 && format.sampleFormat() != QAudioFormat::Float))
         throw std::invalid_argument("Unsupported PCM format");
+    if (format.sampleRate() > 48000) {
+        // A streaming windowed-sinc low pass before downsampling. Leave a
+        // transition band below 24 kHz to suppress out-of-band aliases.
+        const double cutoff = 20000.0 / format.sampleRate();
+        double sum = 0;
+        for (int tap = 0; tap < FilterTaps; ++tap) {
+            const int offset = tap - FilterTaps / 2;
+            const double angle = std::numbers::pi * offset;
+            const double sinc = offset ? std::sin(2 * cutoff * angle) / angle : 2 * cutoff;
+            filter[tap] = static_cast<float>(sinc * (0.5 + 0.5 * std::cos(angle / (FilterTaps / 2))));
+            sum += filter[tap];
+        }
+        for (auto &coefficient : filter)
+            coefficient = static_cast<float>(coefficient / sum);
+    }
 }
 
 std::vector<std::int16_t> PcmConverter::convert(std::span<const std::byte> bytes) {
@@ -50,7 +66,15 @@ std::vector<std::int16_t> PcmConverter::convert(std::span<const std::byte> bytes
         for (int channel = 0; channel < format.channelCount(); ++channel)
             sum += sampleValue(remainder.constData() + i * frameBytes + channel * format.bytesPerSample(),
                                format.sampleFormat());
-        samples.push_back(sum / format.channelCount());
+        float mono = sum / format.channelCount();
+        if (format.sampleRate() > 48000) {
+            history[filterCursor] = mono;
+            mono = 0;
+            for (int tap = 0; tap < FilterTaps; ++tap)
+                mono += filter[tap] * history[(filterCursor + FilterTaps - tap) % FilterTaps];
+            filterCursor = (filterCursor + 1) % FilterTaps;
+        }
+        samples.push_back(mono);
     }
     remainder.remove(0, count * frameBytes);
 

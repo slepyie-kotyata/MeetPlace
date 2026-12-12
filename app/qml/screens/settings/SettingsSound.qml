@@ -44,6 +44,8 @@ Rectangle {
 
     ControlsSlider {
         id: outputDeviceVolumeSlider
+        value: AudioManager.outputVolume
+        onMoved: AudioManager.outputVolume = value
 
         x: 282
         y: 372

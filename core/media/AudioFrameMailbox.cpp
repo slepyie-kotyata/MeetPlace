@@ -21,7 +21,6 @@ AudioFrameMailbox::Handle AudioFrameMailbox::handle() const {
 }
 
 AudioFrameMailbox::PostResult AudioFrameMailbox::post(const Handle &handle, QByteArray pcm, quint32 timestamp) {
-    constexpr qsizetype MaxQueuedBytes = 48000 * 2 / 2; // 500 ms of 48 kHz mono PCM16
     if (!handle || pcm.isEmpty() || pcm.size() > MaxQueuedBytes)
         return PostResult::Invalid;
     std::lock_guard lock(handle->mutex);

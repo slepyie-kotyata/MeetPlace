@@ -88,6 +88,10 @@ I420Frame H264Codec::decode(std::span<const std::uint8_t> accessUnit) {
     if (info.iBufferStatus != 1)
         return {};
     const auto &picture = info.UsrData.sSystemBuffer;
+    if (picture.iWidth < 16 || picture.iHeight < 16 || picture.iWidth > 4096 || picture.iHeight > 4096 ||
+        picture.iWidth % 2 || picture.iHeight % 2 || !planes[0] || !planes[1] || !planes[2] ||
+        picture.iStride[0] < picture.iWidth || picture.iStride[1] < picture.iWidth / 2)
+        throw std::runtime_error("Unsupported decoded H264 picture");
     I420Frame frame{picture.iWidth, picture.iHeight, {}};
     const int ySize = frame.width * frame.height;
     frame.pixels.resize(ySize * 3 / 2);

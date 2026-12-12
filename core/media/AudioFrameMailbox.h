@@ -11,6 +11,7 @@ class AudioFrameMailbox : public QObject {
     struct State;
     using Handle = std::shared_ptr<State>;
     enum class PostResult { Queued, Full, Closed, Invalid, Error };
+    static constexpr qsizetype MaxQueuedBytes = 48000 * 2 * 120 / 1000;
     explicit AudioFrameMailbox(QObject *parent = nullptr);
     ~AudioFrameMailbox() override;
     Handle handle() const;
