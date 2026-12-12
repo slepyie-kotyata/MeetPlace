@@ -2,6 +2,7 @@
 #include "media/H264Codec.h"
 #include "media/OpusCodec.h"
 #include "media/OpusFrameEncoder.h"
+#include "media/OpusTrackSender.h"
 #include "media/PcmConverter.h"
 #include "media/VideoFrameConverter.h"
 
@@ -147,6 +148,8 @@ class BidirectionalCodecTest : public QObject {
             QVERIFY(answer.contains("H264/90000", Qt::CaseInsensitive));
             QVERIFY(offer.contains("packetization-mode=1;profile-level-id=42c00d"));
             QVERIFY(answer.contains("packetization-mode=1;profile-level-id=42c00d"));
+            OpusTrackSender firstSender(first.audio, 960), secondSender(second.audio, 960);
+            QVERIFY(!firstSender.send({}, 0));
             QAudioFormat audioFormat;
             audioFormat.setSampleRate(48000);
             audioFormat.setChannelCount(1);
@@ -162,8 +165,8 @@ class BidirectionalCodecTest : public QObject {
                     first.videoEncoder.requestKeyframe();
                     second.videoEncoder.requestKeyframe();
                 }
-                for (auto [endpoint, converter] :
-                     {std::pair{&first, &firstConverter}, std::pair{&second, &secondConverter}}) {
+                for (auto [endpoint, converter, sender] : {std::tuple{&first, &firstConverter, &firstSender},
+                                                           std::tuple{&second, &secondConverter, &secondSender}}) {
                     const auto input = std::span(pcm).first(frame == 1 ? pcm.size() : pcm.size() - 1);
                     const auto converted = converter->convert(std::as_bytes(input));
                     const auto audio = endpoint->audioEncoder.push(converted);
@@ -176,8 +179,9 @@ class BidirectionalCodecTest : public QObject {
                         QVERIFY(containsNal(video, 5));
                         QVERIFY(matchesSpsProfile(video));
                     }
-                    endpoint->audio->sendFrame(reinterpret_cast<const std::byte *>(audio[0].packet.data()),
-                                               audio[0].packet.size(), rtc::FrameInfo(audio[0].timestamp + 960));
+                    QVERIFY(sender->send(QByteArray(reinterpret_cast<const char *>(audio[0].packet.data()),
+                                                    static_cast<qsizetype>(audio[0].packet.size())),
+                                         audio[0].timestamp));
                     endpoint->video->sendFrame(reinterpret_cast<const std::byte *>(video.data()), video.size(),
                                                rtc::FrameInfo(frame * 3000));
                 }
@@ -195,6 +199,7 @@ class BidirectionalCodecTest : public QObject {
             }
             a.closeAll();
             b.closeAll();
+            QVERIFY(!firstSender.send(QByteArray(1, '\x11'), 0));
         }
     }
 };
