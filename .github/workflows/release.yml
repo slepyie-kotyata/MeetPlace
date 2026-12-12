@@ -164,7 +164,7 @@ jobs:
               mv "$driver" "$excluded_drivers/"
             fi
           done
-          APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
+          APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -extra-plugins=platforms/libqoffscreen.so -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
           # Check the packaged executable and shared objects without the build's Qt paths.
           while IFS= read -r -d '' binary; do
             dependencies=$(env -u LD_LIBRARY_PATH ldd "$binary" 2>&1) || {
