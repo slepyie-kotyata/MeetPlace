@@ -199,6 +199,7 @@ class BidirectionalCodecTest : public QObject {
             }
             a.closeAll();
             b.closeAll();
+            QTRY_VERIFY_WITH_TIMEOUT(!first.audio->isOpen(), 5000);
             QVERIFY(!firstSender.send(QByteArray(1, '\x11'), 0));
         }
     }
