@@ -109,10 +109,20 @@ class MediaTrackTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(state->audioFrames == 1 && state->videoFrames == 1, 5000);
         QVERIFY(!state->failed);
         QVERIFY(incomingAudio && !incomingAudio->failed());
+        // Saturate the Qt mailbox without processing its queued events, then
+        // deliver another real Opus frame on the WebRTC callback thread.
+        QCOMPARE(AudioFrameMailbox::post(audioHandle, QByteArray(48000, '\0'), 0),
+                 AudioFrameMailbox::PostResult::Queued);
+        audio->sendFrame(reinterpret_cast<const std::byte *>(opus.data()), opus.size(), rtc::FrameInfo(1920));
+        // Do not run the Qt event loop while waiting: it would drain the mailbox.
+        for (int i = 0; i < 100 && !incomingAudio->droppedFrames(); ++i)
+            QTest::qSleep(20);
+        QCOMPARE(incomingAudio->droppedFrames(), std::uint64_t(1));
+        QVERIFY(!incomingAudio->failed());
+        audioMailbox.close();
         incomingAudio->close();
         sender.closeAll();
         receiver.closeAll();
-        audioMailbox.close();
     }
 
     void sendTracksAndReconnect() {

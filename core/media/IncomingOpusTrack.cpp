@@ -9,6 +9,7 @@ struct IncomingOpusTrack::State {
     AudioFrameMailbox::Handle mailbox;
     std::atomic_bool closed{false};
     std::atomic_bool failed{false};
+    std::atomic_uint64_t dropped{0};
 };
 
 IncomingOpusTrack::IncomingOpusTrack(std::shared_ptr<rtc::Track> input, AudioFrameMailbox::Handle mailbox)
@@ -29,6 +30,8 @@ IncomingOpusTrack::IncomingOpusTrack(std::shared_ptr<rtc::Track> input, AudioFra
             const QByteArray pcm(reinterpret_cast<const char *>(decoded->data()),
                                  static_cast<qsizetype>(decoded->size() * sizeof(std::int16_t)));
             const auto result = AudioFrameMailbox::post(shared->mailbox, pcm, info.timestamp);
+            if (result == AudioFrameMailbox::PostResult::Full)
+                ++shared->dropped;
             if ((result == AudioFrameMailbox::PostResult::Error || result == AudioFrameMailbox::PostResult::Invalid) &&
                 !shared->closed)
                 shared->failed = true;
@@ -52,4 +55,8 @@ void IncomingOpusTrack::close() {
 
 bool IncomingOpusTrack::failed() const {
     return state->failed;
+}
+
+std::uint64_t IncomingOpusTrack::droppedFrames() const {
+    return state->dropped;
 }
