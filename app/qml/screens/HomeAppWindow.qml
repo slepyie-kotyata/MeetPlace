@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -44,6 +46,7 @@ Rectangle {
             target: screenLoader.item
 
             function onLeaveMeetingRequested() {
+                Call.leaveCall()
                 homeAppWindow.isMeetingOpen = false
             }
 
@@ -104,6 +107,9 @@ Rectangle {
 
             onClicked: {
                 homeAppWindow.isMeetingOpen = true
+                const room = Call.newRoomId()
+                console.info("Meeting ID: " + room)
+                Call.joinRoom(room)
             }
         }
         MainButton_Light {
@@ -124,6 +130,7 @@ Rectangle {
 
             mainButton_LightColor: currentTokens.colors.primaryColor
             labelColor: currentTokens.colors.textColor
+            onClicked: joinDialog.open()
         }
         Rectangle {
             id: frame_2
@@ -140,6 +147,43 @@ Rectangle {
             color: "transparent"
         }
     }
+    // Temporary room-code prompt until the meeting flow is available in the UI.
+    Controls.Dialog {
+        id: joinDialog
+
+        anchors.centerIn: parent
+        width: 320
+        modal: true
+        title: qsTr("Присоединиться к встрече")
+        palette.window: currentTokens.colors.panelColor
+        palette.windowText: currentTokens.colors.textColor
+        palette.button: currentTokens.colors.panelColor
+        palette.buttonText: currentTokens.colors.textColor
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+
+        onAboutToShow: roomField.clear()
+        onOpened: roomField.forceActiveFocus()
+        onAccepted: {
+            const room = roomField.text.trim()
+            if (!room)
+                return
+            homeAppWindow.isMeetingOpen = true
+            Call.joinRoom(room)
+        }
+
+        Component.onCompleted: standardButton(Controls.Dialog.Ok).enabled = Qt.binding(() => roomField.text.trim().length > 0)
+
+        contentItem: ControlsTextField {
+            id: roomField
+            isDarkMode: homeAppWindow.isDarkMode
+            controlsTextFieldPlaceholder: qsTr("ID комнаты")
+            onAccepted: {
+                if (text.trim())
+                    joinDialog.accept()
+            }
+        }
+    }
+
     Rectangle {
         id: frame_1
 

@@ -7,65 +7,74 @@
 #include <QGuiApplication>
 
 #include <algorithm>
+#include <cmath>
+
+namespace {
+QAudioDevice findDevice(const QList<QAudioDevice> &devices, const QString &id) {
+    for (const auto &device : devices)
+        if (QString::fromUtf8(device.id()) == id)
+            return device;
+    return {};
+}
+} // namespace
 
 AudioManager::AudioManager(QObject *parent)
     : QObject(parent), m_devices(new QMediaDevices(this)), m_timer(new QTimer(this)) {
     refreshDeviceLists();
     connect(m_devices, &QMediaDevices::audioInputsChanged, this, &AudioManager::handleInputsChanged);
-    connect(m_devices, &QMediaDevices::audioOutputsChanged, this, &AudioManager::refreshDeviceLists);
+    connect(m_devices, &QMediaDevices::audioOutputsChanged, this, [this] {
+        m_outputDevice = findDevice(m_devices->audioOutputs(), selectedOutputId());
+        refreshDeviceLists();
+        emit selectedOutputChanged();
+    });
 
     m_timer->setInterval(30);
     connect(m_timer, &QTimer::timeout, this, [this] {
         if (!m_io)
             return;
-        char buf[4096];
-        const qsizetype n = m_io->read(buf, sizeof(buf));
-        if (n > 0)
+        // Drain enough for high-rate multichannel PCM without monopolizing the
+        // event loop. Signals may synchronously stop or replace the source.
+        const auto *source = m_source;
+        alignas(float) char buf[4096];
+        for (int chunks = 0; chunks < 16 && m_io && m_source == source; ++chunks) {
+            const qsizetype n = m_io->read(buf, sizeof(buf));
+            if (n <= 0)
+                break;
+            const auto format = source->format();
             processSamples(buf, n);
+            if (m_source == source)
+                emit pcmAvailable(QByteArray(buf, n), format);
+        }
     });
 }
 
 void AudioManager::selectInput(const QString &deviceId) {
-    m_inputDevice = findDevice(m_inputs, deviceId);
+    m_inputDevice = findDevice(m_devices->audioInputs(), deviceId);
     if (m_inputDevice.isNull())
         m_inputDevice = QMediaDevices::defaultAudioInput();
     emit selectedInputChanged();
-    if (m_metering) {
-        stopMeter();
-        startMeter();
-    }
+    closeInput();
+    updateCapture();
     qDebug() << "Input device:" << m_inputDevice.description();
 }
 
 void AudioManager::selectOutput(const QString &deviceId) {
-    m_outputDevice = findDevice(m_outputs, deviceId);
-    if (m_outputDevice.isNull())
-        m_outputDevice = QMediaDevices::defaultAudioOutput();
+    m_outputDevice = findDevice(m_devices->audioOutputs(), deviceId);
     emit selectedOutputChanged();
     qDebug() << "Output device:" << m_outputDevice.description()
              << "preferred:" << m_outputDevice.preferredFormat().sampleRate() << "Hz";
 }
 
 void AudioManager::startMeter() {
-    if (m_metering)
-        stopMeter();
-
-    switch (ensureMicPermission([this] { startMeter(); })) {
-    case Qt::PermissionStatus::Granted:
-        openInput();
-        return;
-    case Qt::PermissionStatus::Undetermined:
-        return;
-    case Qt::PermissionStatus::Denied:
-        return;
-    }
+    m_meterRequested = true;
+    updateCapture();
 }
 
 Qt::PermissionStatus AudioManager::ensureMicPermission(const std::function<void()> &onGrantedAsync) {
     QMicrophonePermission micPermission;
     switch (qGuiApp->checkPermission(micPermission)) {
     case Qt::PermissionStatus::Undetermined:
-        qGuiApp->requestPermission(micPermission, this, onGrantedAsync);
+        qGuiApp->requestPermission(micPermission, this, [this, onGrantedAsync] { onGrantedAsync(); });
         return Qt::PermissionStatus::Undetermined;
     case Qt::PermissionStatus::Denied:
         qWarning() << "Microphone permission denied";
@@ -78,16 +87,37 @@ Qt::PermissionStatus AudioManager::ensureMicPermission(const std::function<void(
     return Qt::PermissionStatus::Granted;
 }
 
-void AudioManager::resumeMicEnable() {
-    if (!m_awaitingMicPermission)
-        return;
-    m_awaitingMicPermission = false;
-    if (m_source) {
-        emit micStateChanged(true);
+void AudioManager::updateCapture() {
+    if (!m_meterRequested && !m_callRequested) {
+        closeInput();
         return;
     }
-    if (openInput())
-        emit micStateChanged(true);
+    if (!m_source && !m_permissionPending) {
+        const auto permission = ensureMicPermission([this] {
+            m_permissionPending = false;
+            updateCapture();
+        });
+        m_permissionPending = permission == Qt::PermissionStatus::Undetermined;
+        if (permission == Qt::PermissionStatus::Denied ||
+            (permission == Qt::PermissionStatus::Granted && !openInput())) {
+            m_meterRequested = false;
+            m_callRequested = false;
+        }
+    }
+    updateCaptureState();
+}
+
+void AudioManager::updateCaptureState() {
+    const bool metering = m_source && m_meterRequested;
+    if (m_metering != metering) {
+        m_metering = metering;
+        emit meteringChanged();
+    }
+    const bool callCapturing = m_source && m_callRequested;
+    if (m_callCapturing != callCapturing) {
+        m_callCapturing = callCapturing;
+        emit micStateChanged(callCapturing);
+    }
 }
 
 bool AudioManager::openInput() {
@@ -97,64 +127,50 @@ bool AudioManager::openInput() {
     }
 
     const QAudioFormat fmt = m_inputDevice.preferredFormat();
+    if (!fmt.isValid()) {
+        emit mediaErrorOccurred(QStringLiteral("open-failed"), QStringLiteral("Микрофон не найден"));
+        return false;
+    }
     qDebug() << "Mic start:" << m_inputDevice.description() << fmt.sampleRate() << "Hz," << fmt.channelCount() << "ch,"
              << "fmt:" << fmt.sampleFormat();
 
     m_source = new QAudioSource(m_inputDevice, fmt, this);
+    m_source->setVolume(m_inputVolume);
     m_io = m_source->start();
-    if (!m_io) {
+    if (!m_io || m_source->error() != QAudio::NoError) {
         qWarning() << "Failed to start audio input";
         m_source->deleteLater();
         m_source = nullptr;
+        m_io = nullptr;
         emit mediaErrorOccurred(QStringLiteral("open-failed"),
                                 QStringLiteral("Не удалось открыть микрофон: %1").arg(m_inputDevice.description()));
         return false;
     }
     m_timer->start();
-    m_metering = true;
-    emit meteringChanged();
     return true;
 }
 
 void AudioManager::closeInput() {
-    if (!m_source)
+    if (!m_source) {
+        updateCaptureState();
         return;
+    }
     m_timer->stop();
     m_source->stop();
     m_io = nullptr;
     m_source->deleteLater();
     m_source = nullptr;
-    m_metering = false;
-    emit meteringChanged();
+    if (m_level != 0.0f) {
+        m_level = 0.0f;
+        emit inputLevelChanged(m_level);
+    }
+    emit captureStopped();
+    updateCaptureState();
 }
 
 void AudioManager::onMicToggleRequested(bool enable) {
-    if (enable) {
-        if (m_source) {
-            emit micStateChanged(true);
-            return;
-        }
-        m_awaitingMicPermission = true;
-        switch (ensureMicPermission([this] { resumeMicEnable(); })) {
-        case Qt::PermissionStatus::Granted:
-            m_awaitingMicPermission = false;
-            if (openInput())
-                emit micStateChanged(true);
-            return;
-        case Qt::PermissionStatus::Undetermined:
-            return;
-        case Qt::PermissionStatus::Denied:
-            m_awaitingMicPermission = false;
-            return;
-        }
-        return;
-    }
-
-    m_awaitingMicPermission = false;
-    if (m_source) {
-        closeInput();
-        emit micStateChanged(false);
-    }
+    m_callRequested = enable;
+    updateCapture();
 }
 
 void AudioManager::handleInputsChanged() {
@@ -169,9 +185,10 @@ void AudioManager::handleInputsChanged() {
     if (lost) {
         qWarning() << "Audio input lost:" << m_inputDevice.description();
         closeInput();
-        emit micStateChanged(false);
-        emit mediaErrorOccurred(QStringLiteral("device-lost"),
-                                QStringLiteral("Микрофон отключён: %1").arg(QString::fromUtf8(activeId)));
+        m_inputDevice = {};
+        emit selectedInputChanged();
+        emit mediaErrorOccurred(QStringLiteral("device-lost"), QStringLiteral("Микрофон отключён"));
+        updateCapture();
     }
 }
 
@@ -217,11 +234,31 @@ void AudioManager::processSamples(const void *data, qsizetype bytes) {
 }
 
 void AudioManager::stopMeter() {
-    closeInput();
+    m_meterRequested = false;
+    updateCapture();
 }
 
 AudioManager::~AudioManager() {
+    m_callRequested = false;
     stopMeter();
+}
+
+QAudioDevice AudioManager::outputDevice() const {
+    return m_outputDevice.isNull() ? QMediaDevices::defaultAudioOutput() : m_outputDevice;
+}
+
+float AudioManager::outputVolume() const {
+    return m_outputVolume;
+}
+
+void AudioManager::setOutputVolume(float volume) {
+    if (!std::isfinite(volume))
+        return;
+    volume = qBound(0.0f, volume, 1.0f);
+    if (qFuzzyCompare(m_outputVolume, volume))
+        return;
+    m_outputVolume = volume;
+    emit outputVolumeChanged();
 }
 
 QVariantList AudioManager::audioInputs() const {
@@ -246,6 +283,22 @@ float AudioManager::inputLevel() const {
     return m_level;
 }
 
+float AudioManager::inputVolume() const {
+    return m_inputVolume;
+}
+
+void AudioManager::setInputVolume(float volume) {
+    if (!std::isfinite(volume))
+        return;
+    volume = qBound(0.0f, volume, 1.0f);
+    if (qFuzzyCompare(m_inputVolume, volume))
+        return;
+    m_inputVolume = volume;
+    if (m_source)
+        m_source->setVolume(volume);
+    emit inputVolumeChanged();
+}
+
 void AudioManager::refreshDeviceLists() {
     auto toMap = [](const QList<QAudioDevice> &devices) {
         QVariantList result;
@@ -263,18 +316,4 @@ void AudioManager::refreshDeviceLists() {
     m_outputs = toMap(m_devices->audioOutputs());
     emit audioInputsChanged();
     emit audioOutputsChanged();
-}
-
-QAudioDevice AudioManager::findDevice(const QVariantList &list, const QString &deviceId) const {
-    Q_UNUSED(list);
-    const auto search = [](const QList<QAudioDevice> &devices, const QString &id) {
-        for (const QAudioDevice &d : devices)
-            if (QString::fromUtf8(d.id()) == id)
-                return d;
-        return QAudioDevice{};
-    };
-    QAudioDevice d = search(m_devices->audioInputs(), deviceId);
-    if (!d.isNull())
-        return d;
-    return search(m_devices->audioOutputs(), deviceId);
 }

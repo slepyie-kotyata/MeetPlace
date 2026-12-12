@@ -1,23 +1,25 @@
 #ifndef CALLCONTROLLER_H
 #define CALLCONTROLLER_H
 
+#include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QObject>
 #include <QString>
+#include <QUrl>
 #include <qobject.h>
 #include <qtmetamacros.h>
 
-// Q_PROPERTY: state (Idle/Connecting/Connected/Error), roomJoined(я пока хз зачем оно), muted, cameraOn, screenSharing
-// возможно вынести типы ошибок в отдельную структуру
-
 class CallController : public QObject {
     Q_OBJECT
-    enum ConnState { Idle, Connecting, Connected, Error };
+  public:
+    enum ConnState { Idle, Connecting, JoinedRoom, Negotiating, Connected, Disconnected, Reconnecting, Error };
     Q_ENUM(ConnState)
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
+    Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
+    Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -30,12 +32,26 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
+    void peerCameraChanged(const QString &peerId, bool enabled);
+    void roomJoinedChanged(bool joined);
 
   public:
     CallController(QObject *parent = nullptr);
+    CallController(const QUrl &signalingUrl, QObject *parent = nullptr);
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
+    QString roomId() const {
+        return currentRoomId;
+    }
+    QAbstractItemModel *participants() const {
+        return peerModel;
+    }
+    Q_INVOKABLE QString newRoomId() const;
+    Q_INVOKABLE void joinRoom(const QString &roomId);
+    PeerManager *getPeerManager() const {
+        return peerManager;
+    }
     Q_INVOKABLE void toggleMic();
     Q_INVOKABLE void toggleCamera();
     Q_INVOKABLE void joinCall(const QString &roomId, const QString &peerId);
@@ -45,16 +61,48 @@ class CallController : public QObject {
     void cameraToggleConfirmed(bool enable);
     void mediaError(const QString code, const QString msg);
   private slots:
+    // для WebSockets
     void handleMessage(const QJsonObject &message);
+    void handleSocketDisconnected();
     void handleError(const QString &errorStr);
+    // для WebRTC
+    void handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp);
+    void handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid);
+    void handlePeerStateChanged(const QString &peerId, const QString &state);
+    void handlePeerError(const QString &peerId, const QString &message);
 
   private:
     QString id;
+    QString currentRoomId;
+    QUrl signalingUrl;
     ConnState connState;
     bool micEnabled;
     bool cameraEnabled;
     SignalClient *sigClient;
+    PeerManager *peerManager;
     PeerModel *peerModel;
+    QHash<QString, QString> peerStates;
+    bool intentionalLeave = false;
+    bool roomJoined = false;
+    QString pendingRoomId, pendingPeerId;
+
+    // контроллеры
+    void handleJoined(const QJsonObject &message);
+    void handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handlePeerLeft(const QString &peerId, const QJsonObject &message);
+    void handleStateChanged(const QString &peerId, const QJsonObject &message);
+    void handleOffer(const QString &peerId, const QJsonObject &message);
+    void handleAnswer(const QString &peerId, const QJsonObject &message);
+    void handleIce(const QString &peerId, const QJsonObject &message);
+    void handleServerError(const QJsonObject &message);
+    // взаимодействие с PeerManager
+    bool createPeerForParticipant(const QString &peerId, bool initiateOffer);
+    void sendPeerMessage(const QString &to, const QJsonObject &message);
+    void sendMediaState(const QString &media, bool enabled);
+    void clearPeerConnections();
+    void updatePeerConnectionState();
+    // статус
     void setState(ConnState state);
+    void setRoomJoined(bool joined);
 };
 #endif
