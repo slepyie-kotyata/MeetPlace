@@ -3,6 +3,7 @@
 
 #include <QAudioDevice>
 #include <QAudioSource>
+#include <QByteArray>
 #include <QMediaDevices>
 #include <QObject>
 #include <QTimer>
@@ -52,6 +53,9 @@ class AudioManager : public QObject {
     void meteringChanged();
     void inputLevelChanged(float level);
     void inputVolumeChanged();
+    // PCM is an owned copy in the active source's actual format. Consumers
+    // must reset their conversion state when the format or device changes.
+    void pcmAvailable(const QByteArray &pcm, const QAudioFormat &format);
     void micStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 

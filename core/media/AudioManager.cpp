@@ -18,10 +18,19 @@ AudioManager::AudioManager(QObject *parent)
     connect(m_timer, &QTimer::timeout, this, [this] {
         if (!m_io)
             return;
+        // Drain enough for high-rate multichannel PCM without monopolizing the
+        // event loop. Signals may synchronously stop or replace the source.
+        const auto *source = m_source;
         char buf[4096];
-        const qsizetype n = m_io->read(buf, sizeof(buf));
-        if (n > 0)
+        for (int chunks = 0; chunks < 16 && m_io && m_source == source; ++chunks) {
+            const qsizetype n = m_io->read(buf, sizeof(buf));
+            if (n <= 0)
+                break;
+            const auto format = source->format();
             processSamples(buf, n);
+            if (m_source == source)
+                emit pcmAvailable(QByteArray(buf, n), format);
+        }
     });
 }
 
