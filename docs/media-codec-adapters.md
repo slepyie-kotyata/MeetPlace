@@ -68,8 +68,9 @@ resampler has no anti-alias filter, so downsampling quality is not suitable to
 assume for production. It is not connected to capture or playback; device
 formats, bounded queues, quality, drift and lifecycle still need validation.
 `AudioCaptureEncoder` can subscribe to `AudioManager` PCM, but is not yet
-owned or started by a call. Its reset restarts sample timestamps at zero, so a
-sender must handle capture restarts without making RTP time go backwards.
+owned or started by a call. Its sample clock continues across capture resets,
+but does not account for elapsed time while capture is stopped; a real call
+still needs a discontinuity and RTP clock policy.
 
 ## Track and audio queue lifecycle audit
 

@@ -32,7 +32,7 @@ class AudioCaptureEncoderTest : public QObject {
         capture.reset();
         capture.processPcm(pcm, format);
         QCOMPARE(packets.size(), 3);
-        QCOMPARE(packets[2][1].toULongLong(), 0);
+        QCOMPARE(packets[2][1].toULongLong(), 1920);
         format.setSampleRate(0);
         capture.processPcm(pcm, format);
         QCOMPARE(errors.size(), 1);
@@ -69,7 +69,7 @@ class AudioCaptureEncoderTest : public QObject {
         QCOMPARE(packets[1][1].toULongLong(), 960);
         emit manager.selectedInputChanged();
         emit manager.pcmAvailable(pcm, format);
-        QCOMPARE(packets[2][1].toULongLong(), 0);
+        QCOMPARE(packets[2][1].toULongLong(), 1920);
         capture.setAudioManager(nullptr);
         emit manager.pcmAvailable(pcm, format);
         QCOMPARE(packets.size(), 3);

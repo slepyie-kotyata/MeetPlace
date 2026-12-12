@@ -11,7 +11,9 @@
 class AudioManager;
 
 // Synchronous capture-side adapter. All methods must run in its Qt thread.
-// Reset when the source stops or changes, even if the next format is identical.
+// Reset codec/conversion state when the source stops or changes, even if the
+// next format is identical. The sample clock survives reset for this object's
+// lifetime; it does not account for time spent with capture stopped.
 class AudioCaptureEncoder : public QObject {
     Q_OBJECT
   public:
@@ -32,5 +34,6 @@ class AudioCaptureEncoder : public QObject {
     std::unique_ptr<PcmConverter> converter;
     std::unique_ptr<OpusFrameEncoder> encoder;
     quint64 generation = 0;
+    quint64 nextTimestamp = 0;
     QMetaObject::Connection pcmConnection, inputConnection, meterConnection, destroyedConnection;
 };

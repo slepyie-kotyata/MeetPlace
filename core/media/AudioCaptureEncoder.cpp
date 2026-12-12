@@ -49,9 +49,11 @@ void AudioCaptureEncoder::processPcm(const QByteArray &pcm, const QAudioFormat &
         const auto frames = encoder->push(samples);
         const auto currentGeneration = generation;
         for (const auto &frame : frames) {
+            const auto timestamp = nextTimestamp;
+            nextTimestamp += OpusCodec::FrameSamples;
             emit packetReady(QByteArray(reinterpret_cast<const char *>(frame.packet.data()),
                                         static_cast<qsizetype>(frame.packet.size())),
-                             frame.timestamp);
+                             timestamp);
             if (generation != currentGeneration)
                 break;
         }
