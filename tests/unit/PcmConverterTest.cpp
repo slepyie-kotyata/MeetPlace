@@ -1,7 +1,9 @@
 #include "media/PcmConverter.h"
 
 #include <QTest>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 class PcmConverterTest : public QObject {
@@ -44,6 +46,30 @@ class PcmConverterTest : public QObject {
         QCOMPARE(output[2], 32512);
         format.setSampleRate(0);
         QVERIFY_EXCEPTION_THROWN((void)PcmConverter{format}, std::invalid_argument);
+    }
+
+    void floatAndInt32() {
+        QAudioFormat format;
+        format.setSampleRate(48000);
+        format.setChannelCount(2);
+        format.setSampleFormat(QAudioFormat::Float);
+        PcmConverter floatConverter(format);
+        const std::vector<float> input{1.0f, -1.0f, 2.0f, 0.0f, std::numeric_limits<float>::quiet_NaN(),
+                                       0.0f, 0.0f,  0.0f};
+        const auto output = floatConverter.convert(std::as_bytes(std::span(input)));
+        QCOMPARE(output.size(), std::size_t(3));
+        QCOMPARE(output[0], 0);
+        QCOMPARE(output[1], 16384);
+        QCOMPARE(output[2], 0);
+
+        format.setSampleFormat(QAudioFormat::Int32);
+        format.setChannelCount(1);
+        PcmConverter int32Converter(format);
+        const std::vector<std::int32_t> ints{INT32_MIN, INT32_MAX, 0};
+        const auto int32Output = int32Converter.convert(std::as_bytes(std::span(ints)));
+        QCOMPARE(int32Output.size(), std::size_t(2));
+        QCOMPARE(int32Output[0], -32768);
+        QCOMPARE(int32Output[1], 32767);
     }
 };
 
