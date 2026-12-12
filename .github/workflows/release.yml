@@ -12,13 +12,18 @@ permissions:
 
 jobs:
   verify:
-    name: Verify CI
-    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
+    name: Verify release target
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       tag: ${{ steps.target.outputs.tag }}
     steps:
+      - name: Require main workflow
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Release workflow must be run from main" >&2
+          exit 1
+
       - uses: actions/checkout@v4
       - name: Validate main and release version
         id: target
@@ -59,7 +64,7 @@ jobs:
 
   build:
     name: Release (${{ matrix.os }})
-    needs: verify
+    needs: [verify, ci]
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ needs.verify.outputs.sha }}
 
       - name: Read and validate project version
         id: project
@@ -128,18 +133,17 @@ jobs:
       - name: Package Linux app
         if: runner.os == 'Linux'
         run: |
-          linuxdeployqt=$(find "$QT_ROOT" -type f -name linuxdeployqt -print -quit)
-          if [ -z "$linuxdeployqt" ]; then
-            echo "linuxdeployqt was not installed by install-qt-action"
-            exit 1
-          fi
+          set -euo pipefail
+          curl -fL --retry 3 -o linuxdeployqt.AppImage https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage
+          echo "974a87457ed26241b793bed7841978fcdf84158d13220e53833a06515f173b0b  linuxdeployqt.AppImage" | sha256sum -c -
+          chmod +x linuxdeployqt.AppImage
           mkdir -p package
           cp build/release/app/appMeetPlace package/
-          "$linuxdeployqt" package/appMeetPlace -qmldir=app/qml -no-translations -unsupported-allow-new-glibc
+          APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
           tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
 
-      - name: Upload release asset
-        uses: softprops/action-gh-release@v2
+      - name: Upload package for publication
+        uses: actions/upload-artifact@v4
         with:
           name: package-${{ matrix.os }}
           path: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
