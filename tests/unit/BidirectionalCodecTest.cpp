@@ -148,7 +148,8 @@ class BidirectionalCodecTest : public QObject {
             QVERIFY(answer.contains("H264/90000", Qt::CaseInsensitive));
             QVERIFY(offer.contains("packetization-mode=1;profile-level-id=42c00d"));
             QVERIFY(answer.contains("packetization-mode=1;profile-level-id=42c00d"));
-            OpusTrackSender firstSender(first.audio, 960), secondSender(second.audio, 960);
+            constexpr std::uint32_t base = UINT32_MAX - 500;
+            OpusTrackSender firstSender(first.audio, base), secondSender(second.audio, base);
             QVERIFY(!firstSender.send({}, 0));
             QAudioFormat audioFormat;
             audioFormat.setSampleRate(48000);
@@ -193,7 +194,7 @@ class BidirectionalCodecTest : public QObject {
                 QCOMPARE(state->audioTimestamps.size(), 5);
                 QCOMPARE(state->videoTimestamps.size(), 5);
                 for (int i = 0; i < 5; ++i) {
-                    QCOMPARE(state->audioTimestamps[i], std::uint32_t((i + 1) * 960));
+                    QCOMPARE(state->audioTimestamps[i], base + std::uint32_t(i * 960));
                     QCOMPARE(state->videoTimestamps[i], std::uint32_t((i + 1) * 3000));
                 }
             }
