@@ -139,7 +139,34 @@ jobs:
           chmod +x linuxdeployqt.AppImage
           mkdir -p package
           cp build/release/app/appMeetPlace package/
+          # Mimer is an optional SQL driver and requires a separately installed SDK.
+          # Restore it even on failure so the install-qt-action cache stays intact.
+          mimer="$QT_ROOT_DIR/plugins/sqldrivers/libqsqlmimer.so"
+          if [ -f "$mimer" ]; then
+            mv "$mimer" "$RUNNER_TEMP/libqsqlmimer.so"
+            trap 'mv "$RUNNER_TEMP/libqsqlmimer.so" "$mimer"' EXIT
+          fi
           APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
+          # Check the packaged executable and shared objects without the build's Qt paths.
+          while IFS= read -r -d '' binary; do
+            dependencies=$(env -u LD_LIBRARY_PATH ldd "$binary" 2>&1) || {
+              echo "Failed to inspect $binary: $dependencies" >&2
+              exit 1
+            }
+            if [[ "$dependencies" == *"not found"* ]]; then
+              echo "Missing dependencies for $binary: $dependencies" >&2
+              exit 1
+            fi
+          done < <(find package -type f \( -name 'appMeetPlace' -o -name '*.so' -o -name '*.so.*' \) -print0)
+          # The GUI should stay running until timeout in an isolated offscreen session.
+          status=0
+          env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QML_IMPORT_PATH \
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            timeout 15s package/appMeetPlace || status=$?
+          if [ "$status" -ne 124 ]; then
+            echo "Packaged app exited unexpectedly (status $status)" >&2
+            exit 1
+          fi
           tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
 
       - name: Upload package for publication
