@@ -1,5 +1,6 @@
 #include "media/AudioPlayback.h"
 #include "media/AudioFrameMailbox.h"
+#include "media/IncomingAudioSession.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -35,6 +36,17 @@ class AudioPlaybackTest : public QObject {
         QVERIFY(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 960));
         QCoreApplication::processEvents();
         QCOMPARE(drops.size(), 1);
+    }
+
+    void sessionWithoutTrack() {
+        IncomingAudioSession session;
+        QSignalSpy errors(&session, &IncomingAudioSession::errorOccurred);
+        QVERIFY(!session.start({}, QAudioDevice{}));
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(!session.active());
+        session.setVolume(0.5f);
+        session.stop();
+        session.stop();
     }
 };
 
