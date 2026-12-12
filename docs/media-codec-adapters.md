@@ -23,8 +23,11 @@ source. This note is not a complete distribution or patent review.
 
 Build and run the tests with the normal project CMake and CTest commands. The
 codec test needs no devices, external FFmpeg or network after dependencies have
-been fetched. macOS has been tested locally; Windows and Linux builds still need
-CI confirmation. `media-track-tests` also sends one real encoded Opus packet
+been fetched. On commit `f19f148`, the complete build and all 10 CTest tests
+passed in an Ubuntu 24.04 x86-64 container with Qt 6.10, running under Docker
+emulation on macOS. This is not a physical Linux-device or CI test. The build
+and tests also passed locally on macOS; Windows and three-platform CI still need
+confirmation. `media-track-tests` also sends one real encoded Opus packet
 and one H.264 access unit through two local PeerManagers, then decodes each on
 the receiver. `bidirectional-codec-tests` additionally exchanges five real
 frames in each direction on sendrecv tracks, checks timestamps, keyframes,
