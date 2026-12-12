@@ -4,9 +4,9 @@
 needs its own instance, accessed from one thread. It accepts exactly 960 signed
 16-bit mono samples at 48 kHz (20 ms), and returns an Opus packet. The decoder
 accepts non-empty packets of at most 1275 bytes and returns decoded samples;
-invalid input and codec errors are reported as exceptions. Packet loss
-concealment, resampling, device capture, RTP timestamps and audio playback are
-not implemented. Opus is lossy and introduces codec delay.
+invalid input and codec errors are reported as exceptions. The codec itself
+does not resample or manage capture, playback and RTP timestamps. Opus is
+lossy and introduces codec delay.
 
 `OpusFrameEncoder` collects variable-size 48 kHz mono input into 960-sample
 frames and returns encoded packets with sample-clock timestamps starting at
@@ -55,22 +55,19 @@ device formats and multi-platform packaging are outside this adapter.
 and tightly packed I420. The capture path goes through Qt's `toImage()` and
 RGBA8888, then converts to limited-range BT.601; the output path copies I420
 into an owned Qt frame with BT.601/video-range metadata. It rejects odd
-dimensions and frames outside 16–4096 pixels. This path copies and converts
-whole frames and is not yet connected to devices, a worker queue or QML. Qt
-backend color conversion, GPU-backed frames, rotation and performance require
-real-device testing on all platforms.
+dimensions and frames outside 16–4096 pixels. In a call the Qt capture thread
+maps and scales the source first, and the encoder worker only handles an
+owned CPU image. QML receives owned decoded frames through a `QVideoSink`.
+Backend color conversion, rotation and performance require real-device testing.
 
 `PcmConverter` is an experimental streaming converter for interleaved Qt PCM
 (UInt8, Int16, Int32 or Float; 1–8 channels), averaging channels to mono and
 linearly interpolating to 48 kHz. It carries partial frames and interpolation
-state across chunks; one input sample is retained for interpolation. This simple
-resampler has no anti-alias filter, so downsampling quality is not suitable to
-assume for production. It is not connected to capture or playback; device
-formats, bounded queues, quality, drift and lifecycle still need validation.
-`AudioCaptureEncoder` can subscribe to `AudioManager` PCM, but is not yet
-owned or started by a call. Its sample clock continues across capture resets,
-but does not account for elapsed time while capture is stopped; a real call
-still needs a discontinuity and RTP clock policy.
+state across chunks; one input sample is retained for interpolation. For rates
+above 48 kHz a windowed-sinc low pass precedes interpolation; the test checks
+that a 36 kHz tone at 96 kHz is suppressed. `AudioCaptureEncoder` subscribes to
+`AudioManager` PCM during a call. Its sample clock continues across capture
+resets, but does not account for elapsed time while capture is stopped.
 
 ## Track and audio queue lifecycle audit
 
@@ -79,7 +76,7 @@ returns `void`: a non-throwing call does not confirm transport delivery, and
 `isOpen()` is only a snapshot. Closing a track resets its callbacks; frame
 callbacks use libdatachannel's synchronized callback wrapper. The incoming
 adapter additionally closes its decoder under a mutex and its mailbox before
-session teardown. The mailbox bounds pending PCM to 500 ms, suppresses queued
+session teardown. The mailbox bounds pending PCM to 120 ms, suppresses queued
 delivery after close, and reports a full queue separately from a fatal posting
 error. This is tail dropping, not jitter buffering or packet-loss concealment.
 The track test exercises overflow with a real encoded packet, but does not
@@ -87,7 +84,8 @@ prove bounded end-to-end latency or device playback.
 
 `LatestVideoFrame` retains a `QVideoFrame`, not necessarily independent CPU
 pixels. It must not be used to move an arbitrary GPU-backed frame to an encoder
-thread without a backend-safe ownership and mapping strategy. Likewise, the
-current audio playback requires 48 kHz mono PCM16 support on the selected output
-device; no output conversion, jitter handling or timestamp scheduling is
-implemented. These components are prototypes, not an integrated call.
+thread without a backend-safe ownership and mapping strategy. The call path
+does not use that queue. Audio playback requires 48 kHz PCM16 mono or stereo,
+with bounded Qt writes, short gaps filled with silence and late RTP frames
+dropped. See [the call scenario](media-3-call.md) for current integration,
+remaining checks, and limitations.
