@@ -10,10 +10,11 @@ class AudioFrameMailbox : public QObject {
   public:
     struct State;
     using Handle = std::shared_ptr<State>;
+    enum class PostResult { Queued, Full, Closed, Invalid, Error };
     explicit AudioFrameMailbox(QObject *parent = nullptr);
     ~AudioFrameMailbox() override;
     Handle handle() const;
-    static bool post(const Handle &handle, QByteArray pcm, quint32 timestamp);
+    static PostResult post(const Handle &handle, QByteArray pcm, quint32 timestamp);
     void close();
 
   signals:

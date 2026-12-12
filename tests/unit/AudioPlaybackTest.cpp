@@ -30,10 +30,12 @@ class AudioPlaybackTest : public QObject {
         AudioFrameMailbox mailbox;
         QSignalSpy drops(&playback, &AudioPlayback::audioDropped);
         QVERIFY(playback.setMailbox(&mailbox));
-        QVERIFY(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 0));
+        QCOMPARE(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 0),
+                 AudioFrameMailbox::PostResult::Queued);
         QTRY_COMPARE(drops.size(), 1);
         QVERIFY(playback.setMailbox(nullptr));
-        QVERIFY(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 960));
+        QCOMPARE(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 960),
+                 AudioFrameMailbox::PostResult::Queued);
         QCoreApplication::processEvents();
         QCOMPARE(drops.size(), 1);
     }

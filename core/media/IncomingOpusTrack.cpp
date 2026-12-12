@@ -28,7 +28,9 @@ IncomingOpusTrack::IncomingOpusTrack(std::shared_ptr<rtc::Track> input, AudioFra
                 return;
             const QByteArray pcm(reinterpret_cast<const char *>(decoded->data()),
                                  static_cast<qsizetype>(decoded->size() * sizeof(std::int16_t)));
-            if (!AudioFrameMailbox::post(shared->mailbox, pcm, info.timestamp) && !shared->closed)
+            const auto result = AudioFrameMailbox::post(shared->mailbox, pcm, info.timestamp);
+            if ((result == AudioFrameMailbox::PostResult::Error || result == AudioFrameMailbox::PostResult::Invalid) &&
+                !shared->closed)
                 shared->failed = true;
         } catch (const std::exception &) {
             shared->failed = true;

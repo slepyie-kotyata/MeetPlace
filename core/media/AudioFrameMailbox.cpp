@@ -20,13 +20,15 @@ AudioFrameMailbox::Handle AudioFrameMailbox::handle() const {
     return state;
 }
 
-bool AudioFrameMailbox::post(const Handle &handle, QByteArray pcm, quint32 timestamp) {
+AudioFrameMailbox::PostResult AudioFrameMailbox::post(const Handle &handle, QByteArray pcm, quint32 timestamp) {
     constexpr qsizetype MaxQueuedBytes = 48000 * 2 / 2; // 500 ms of 48 kHz mono PCM16
     if (!handle || pcm.isEmpty() || pcm.size() > MaxQueuedBytes)
-        return false;
+        return PostResult::Invalid;
     std::lock_guard lock(handle->mutex);
-    if (!handle->target || handle->queuedBytes > MaxQueuedBytes - pcm.size())
-        return false;
+    if (!handle->target)
+        return PostResult::Closed;
+    if (handle->queuedBytes > MaxQueuedBytes - pcm.size())
+        return PostResult::Full;
     const auto size = pcm.size();
     handle->queuedBytes += size;
     // Holding the mutex prevents destruction while Qt registers the event.
@@ -46,7 +48,7 @@ bool AudioFrameMailbox::post(const Handle &handle, QByteArray pcm, quint32 times
         Qt::QueuedConnection);
     if (!queued)
         handle->queuedBytes -= size;
-    return queued;
+    return queued ? PostResult::Queued : PostResult::Error;
 }
 
 void AudioFrameMailbox::close() {

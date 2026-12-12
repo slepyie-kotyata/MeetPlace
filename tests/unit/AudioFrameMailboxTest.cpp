@@ -11,19 +11,19 @@ class AudioFrameMailboxTest : public QObject {
         auto mailbox = std::make_unique<AudioFrameMailbox>();
         auto handle = mailbox->handle();
         QSignalSpy frames(mailbox.get(), &AudioFrameMailbox::frameReady);
-        bool accepted = false;
+        auto accepted = AudioFrameMailbox::PostResult::Error;
         std::thread producer([&] { accepted = AudioFrameMailbox::post(handle, QByteArray(1920, 'a'), 960); });
         producer.join();
-        QVERIFY(accepted);
+        QCOMPARE(accepted, AudioFrameMailbox::PostResult::Queued);
         QTRY_COMPARE(frames.size(), 1);
         QCOMPARE(frames[0][1].toUInt(), 960u);
-        QVERIFY(AudioFrameMailbox::post(handle, QByteArray(48000, 'b'), 0));
-        QVERIFY(!AudioFrameMailbox::post(handle, QByteArray(1, 'c'), 0));
+        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(48000, 'b'), 0), AudioFrameMailbox::PostResult::Queued);
+        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(1, 'c'), 0), AudioFrameMailbox::PostResult::Full);
         mailbox->close();
         QCoreApplication::processEvents();
         QCOMPARE(frames.size(), 1);
         mailbox.reset();
-        QVERIFY(!AudioFrameMailbox::post(handle, QByteArray(2, 'd'), 0));
+        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(2, 'd'), 0), AudioFrameMailbox::PostResult::Closed);
     }
 
     void destructionDuringPost() {
@@ -31,12 +31,12 @@ class AudioFrameMailboxTest : public QObject {
         auto handle = mailbox->handle();
         std::thread producer([handle] {
             for (int i = 0; i < 10000; ++i)
-                if (!AudioFrameMailbox::post(handle, QByteArray(1920, '\0'), i))
+                if (AudioFrameMailbox::post(handle, QByteArray(1920, '\0'), i) == AudioFrameMailbox::PostResult::Closed)
                     break;
         });
         mailbox.reset();
         producer.join();
-        QVERIFY(!AudioFrameMailbox::post(handle, QByteArray(2, '\0'), 0));
+        QCOMPARE(AudioFrameMailbox::post(handle, QByteArray(2, '\0'), 0), AudioFrameMailbox::PostResult::Closed);
     }
 };
 
