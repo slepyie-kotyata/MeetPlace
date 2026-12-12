@@ -59,3 +59,7 @@ add_test(NAME camera-frame-routing-tests COMMAND camera-frame-routing-tests)
 qt_add_executable(audio-capture-encoder-tests AudioCaptureEncoderTest.cpp)
 target_link_libraries(audio-capture-encoder-tests PRIVATE Qt6::Test core)
 add_test(NAME audio-capture-encoder-tests COMMAND audio-capture-encoder-tests)
+
+qt_add_executable(audio-frame-mailbox-tests AudioFrameMailboxTest.cpp)
+target_link_libraries(audio-frame-mailbox-tests PRIVATE Qt6::Test core)
+add_test(NAME audio-frame-mailbox-tests COMMAND audio-frame-mailbox-tests)
