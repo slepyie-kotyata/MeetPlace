@@ -32,8 +32,10 @@ class CallTest : public QObject {
         auto model = controller.findChild<PeerModel *>();
         QVERIFY(client && model);
         QSignalSpy connected(&server, &QWebSocketServer::newConnection);
+        QSignalSpy clientConnected(client, &SignalClient::socketConnected);
         controller.joinCall("room", "local");
         QTRY_COMPARE(connected.size(), 1);
+        QTRY_COMPARE(clientConnected.size(), 1);
         auto socket = server.nextPendingConnection();
         QVERIFY(socket);
         QSignalSpy outgoing(socket, &QWebSocket::textMessageReceived);

@@ -3,6 +3,7 @@
 
 #include <QAudioDevice>
 #include <QAudioSource>
+#include <QByteArray>
 #include <QMediaDevices>
 #include <QObject>
 #include <QTimer>
@@ -19,6 +20,7 @@ class AudioManager : public QObject {
     Q_PROPERTY(bool metering READ metering NOTIFY meteringChanged)
     Q_PROPERTY(float inputLevel READ inputLevel NOTIFY inputLevelChanged)
     Q_PROPERTY(float inputVolume READ inputVolume WRITE setInputVolume NOTIFY inputVolumeChanged)
+    Q_PROPERTY(float outputVolume READ outputVolume WRITE setOutputVolume NOTIFY outputVolumeChanged)
 
   public:
     explicit AudioManager(QObject *parent = nullptr);
@@ -32,6 +34,9 @@ class AudioManager : public QObject {
     float inputLevel() const;
     float inputVolume() const;
     void setInputVolume(float volume);
+    QAudioDevice outputDevice() const;
+    float outputVolume() const;
+    void setOutputVolume(float volume);
 
     Q_INVOKABLE void startMeter();
     Q_INVOKABLE void stopMeter();
@@ -52,6 +57,11 @@ class AudioManager : public QObject {
     void meteringChanged();
     void inputLevelChanged(float level);
     void inputVolumeChanged();
+    void outputVolumeChanged();
+    void captureStopped();
+    // PCM is an owned copy in the active source's actual format. Consumers
+    // must reset their conversion state when the format or device changes.
+    void pcmAvailable(const QByteArray &pcm, const QAudioFormat &format);
     void micStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 
@@ -60,11 +70,11 @@ class AudioManager : public QObject {
 
   private:
     Qt::PermissionStatus ensureMicPermission(const std::function<void()> &onGrantedAsync);
-    void resumeMicEnable();
+    void updateCapture();
+    void updateCaptureState();
     bool openInput();
     void closeInput();
     void refreshDeviceLists();
-    QAudioDevice findDevice(const QVariantList &list, const QString &deviceId) const;
     void processSamples(const void *data, qsizetype bytes);
 
     QMediaDevices *m_devices = nullptr;
@@ -77,9 +87,12 @@ class AudioManager : public QObject {
     QVariantList m_outputs;
     float m_level = 0.0f;
     float m_inputVolume = 1.0f;
+    float m_outputVolume = 1.0f;
     bool m_metering = false;
-    bool m_awaitingMicPermission = false; // toggle(true) ждёт ответа на requestPermission
-    unsigned int m_meterRequestGeneration = 0;
+    bool m_meterRequested = false;
+    bool m_callRequested = false;
+    bool m_callCapturing = false;
+    bool m_permissionPending = false;
 };
 
 #endif // AUDIOMANAGER_H

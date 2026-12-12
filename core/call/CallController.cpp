@@ -5,7 +5,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTimer>
 #include <QUrlQuery>
+#include <QUuid>
 #include <qlogging.h>
 #include <qobject.h>
 
@@ -63,7 +65,7 @@ void CallController::handleMessage(const QJsonObject &message) {
         handlePeerLeft(id, message);
         break;
     case MessageType::StateChanged: {
-        handleStateChanged(id, name, message);
+        handleStateChanged(id, message);
         break;
     }
     case MessageType::Offer:
@@ -90,7 +92,7 @@ void CallController::handleMessage(const QJsonObject &message) {
 void CallController::handleJoined(const QJsonObject &message) {
     if (connState != Connecting || intentionalLeave)
         return;
-    roomJoined = true;
+    setRoomJoined(true);
     setState(JoinedRoom);
     QJsonArray peers = message.value("peers").toArray();
     if (!peers.isEmpty()) {
@@ -127,12 +129,15 @@ void CallController::handlePeerLeft(const QString &peerId, const QJsonObject &me
     emit peerLeft(peerId);
 };
 
-void CallController::handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message) {
+void CallController::handleStateChanged(const QString &peerId, const QJsonObject &message) {
+    if (!roomJoined || !peerStates.contains(peerId))
+        return;
     QString media = message.value("media").toString();
     bool isEnabled = message.value("enabled").toBool();
 
     if (media == "video") {
         peerModel->setPeerCamera(peerId, isEnabled);
+        emit peerCameraChanged(peerId, isEnabled);
     }
     if (media == "audio") {
         peerModel->setPeerMic(peerId, isEnabled);
@@ -146,8 +151,8 @@ void CallController::handleOffer(const QString &peerId, const QJsonObject &messa
         return;
     }
 
-    if (!roomJoined || !peerStates.contains(peerId)) {
-        qWarning() << "Failed to create peer for offer:" << peerId;
+    if (!roomJoined || peerId == id || !createPeerForParticipant(peerId, false)) {
+        qWarning() << "Cannot accept offer";
         return;
     }
     peerManager->handleOffer(peerId, sdp);
@@ -186,6 +191,8 @@ void CallController::handleIce(const QString &peerId, const QJsonObject &message
 };
 
 void CallController::handleServerError(const QJsonObject &message) {
+    setRoomJoined(false);
+    clearPeerConnections();
     setState(Error);
     QString code = message.value("code").toString();
     QString msg = message.value("message").toString();
@@ -195,6 +202,8 @@ void CallController::handleServerError(const QJsonObject &message) {
 void CallController::handleError(const QString &errorStr) {
     if (intentionalLeave)
         return;
+    setRoomJoined(false);
+    clearPeerConnections();
     emit errorOccurred("socket_error", errorStr);
     setState(Error);
 };
@@ -240,6 +249,10 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
         return;
     peerStates[peerId] = state;
     updatePeerConnectionState();
+    if (state == "connected") {
+        sendMediaState(QStringLiteral("audio"), micEnabled);
+        sendMediaState(QStringLiteral("video"), cameraEnabled);
+    }
     qDebug() << "Peer state changed:" << peerId << state;
 };
 
@@ -268,11 +281,21 @@ void CallController::handleLocalDescriptionReady(const QString &peerId, const QS
 }
 
 void CallController::handleSocketDisconnected() {
-    roomJoined = false;
+    setRoomJoined(false);
     clearPeerConnections();
     if (intentionalLeave) {
         intentionalLeave = false;
         setState(Idle);
+        if (!pendingRoomId.isEmpty()) {
+            // The previous WebSocket is still unwinding its close callback.
+            QTimer::singleShot(0, this, [this] {
+                if (pendingRoomId.isEmpty())
+                    return;
+                const auto room = std::exchange(pendingRoomId, {});
+                const auto peer = std::exchange(pendingPeerId, {});
+                joinCall(room, peer);
+            });
+        }
         return;
     }
     // if (intentionalLeave) {
@@ -313,15 +336,19 @@ void CallController::updatePeerConnectionState() {
 }
 
 void CallController::joinCall(const QString &roomId, const QString &peerId) {
-    if (intentionalLeave)
+    if (intentionalLeave) {
+        pendingRoomId = roomId;
+        pendingPeerId = peerId;
         return;
+    }
     if (connState != Idle && connState != Disconnected && connState != Error)
         return;
     intentionalLeave = false;
-    roomJoined = false;
+    setRoomJoined(false);
     clearPeerConnections();
-    setState(Connecting);
     id = peerId;
+    currentRoomId = roomId;
+    setState(Connecting);
 
     QUrl url(signalingUrl);
     QUrlQuery query;
@@ -332,9 +359,34 @@ void CallController::joinCall(const QString &roomId, const QString &peerId) {
     sigClient->connectToServer(url);
 };
 
+QString CallController::newRoomId() const {
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
+}
+
+void CallController::joinRoom(const QString &roomId) {
+    const auto room = roomId.trimmed();
+    if (!room.isEmpty())
+        joinCall(room, qEnvironmentVariable("MEETPLACE_TEST_PEER_ID", QStringLiteral("user1")));
+}
+
+void CallController::setRoomJoined(bool joined) {
+    if (roomJoined == joined)
+        return;
+    roomJoined = joined;
+    emit roomJoinedChanged(joined);
+    if (!joined) {
+        if (micEnabled)
+            micToggleConfirmed(false);
+        if (cameraEnabled)
+            cameraToggleConfirmed(false);
+    }
+}
+
 void CallController::leaveCall() {
+    pendingRoomId.clear();
+    pendingPeerId.clear();
     intentionalLeave = sigClient->isActive();
-    roomJoined = false;
+    setRoomJoined(false);
     clearPeerConnections();
     sigClient->disconnectFromServer();
     setState(Idle);
@@ -371,25 +423,24 @@ void CallController::micToggleConfirmed(bool enable) {
     micEnabled = enable;
     emit micEnabledChanged(micEnabled);
 
-    QJsonObject msg;
-    msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["media"] = "audio";
-    msg["enabled"] = micEnabled;
-    if (roomJoined)
-        sigClient->sendJson(msg);
+    sendMediaState(QStringLiteral("audio"), enable);
 };
 
 void CallController::cameraToggleConfirmed(bool enable) {
     cameraEnabled = enable;
     emit cameraEnabledChanged(cameraEnabled);
 
-    QJsonObject msg;
-    msg["type"] = typeMap.key(MessageType::StateChanged);
-    msg["media"] = "video";
-    msg["enabled"] = cameraEnabled;
-    if (roomJoined)
-        sigClient->sendJson(msg);
+    sendMediaState(QStringLiteral("video"), enable);
 };
+
+void CallController::sendMediaState(const QString &media, bool enabled) {
+    // Older signaling servers forward state-changed unchanged.
+    if (roomJoined)
+        sigClient->sendJson({{"type", typeMap.key(MessageType::StateChanged)},
+                             {"peer_id", id},
+                             {"media", media},
+                             {"enabled", enabled}});
+}
 
 void CallController::mediaError(const QString code, const QString msg) {
     emit errorOccurred(code, msg);

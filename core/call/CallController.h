@@ -18,6 +18,8 @@ class CallController : public QObject {
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
+    Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
+    Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -30,6 +32,8 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
+    void peerCameraChanged(const QString &peerId, bool enabled);
+    void roomJoinedChanged(bool joined);
 
   public:
     CallController(QObject *parent = nullptr);
@@ -37,6 +41,14 @@ class CallController : public QObject {
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
+    QString roomId() const {
+        return currentRoomId;
+    }
+    QAbstractItemModel *participants() const {
+        return peerModel;
+    }
+    Q_INVOKABLE QString newRoomId() const;
+    Q_INVOKABLE void joinRoom(const QString &roomId);
     PeerManager *getPeerManager() const {
         return peerManager;
     }
@@ -61,6 +73,7 @@ class CallController : public QObject {
 
   private:
     QString id;
+    QString currentRoomId;
     QUrl signalingUrl;
     ConnState connState;
     bool micEnabled;
@@ -71,12 +84,13 @@ class CallController : public QObject {
     QHash<QString, QString> peerStates;
     bool intentionalLeave = false;
     bool roomJoined = false;
+    QString pendingRoomId, pendingPeerId;
 
     // контроллеры
     void handleJoined(const QJsonObject &message);
     void handlePeerJoined(const QString &peerId, const QString &name, const QJsonObject &message);
     void handlePeerLeft(const QString &peerId, const QJsonObject &message);
-    void handleStateChanged(const QString &peerId, const QString &name, const QJsonObject &message);
+    void handleStateChanged(const QString &peerId, const QJsonObject &message);
     void handleOffer(const QString &peerId, const QJsonObject &message);
     void handleAnswer(const QString &peerId, const QJsonObject &message);
     void handleIce(const QString &peerId, const QJsonObject &message);
@@ -84,9 +98,11 @@ class CallController : public QObject {
     // взаимодействие с PeerManager
     bool createPeerForParticipant(const QString &peerId, bool initiateOffer);
     void sendPeerMessage(const QString &to, const QJsonObject &message);
+    void sendMediaState(const QString &media, bool enabled);
     void clearPeerConnections();
     void updatePeerConnectionState();
     // статус
     void setState(ConnState state);
+    void setRoomJoined(bool joined);
 };
 #endif
