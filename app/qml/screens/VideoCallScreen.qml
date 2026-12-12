@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtMultimedia
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -18,7 +20,13 @@ Rectangle {
 
     color: currentTokens.colors.backgroundColor
 
-    property int participantCount: 25
+    property int participantCount: 2
+    property string mediaError: ""
+
+    Connections {
+        target: Call
+        function onErrorOccurred(code, message) { videoCallScreen.mediaError = message }
+    }
 
     readonly property real gridSpacing: 12
 
@@ -167,6 +175,24 @@ Rectangle {
     Rectangle {
         id: infoBar
 
+        TextInput {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            readOnly: true
+            selectByMouse: true
+            color: videoCallScreen.currentTokens.colors.textColor
+            text: Call.roomId
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            color: videoCallScreen.currentTokens.colors.textColor
+            text: videoCallScreen.mediaError || [qsTr("Нет вызова"), qsTr("Подключение к серверу"),
+                qsTr("Ожидание собеседника"), qsTr("Соединение WebRTC"), qsTr("Соединено"),
+                qsTr("Соединение потеряно"), qsTr("Переподключение"), qsTr("Ошибка вызова")][Call.connState]
+        }
+
         height: 72
 
         anchors {
@@ -298,7 +324,7 @@ Rectangle {
                         Repeater {
                             model: rowContainer.rowCount
 
-                            delegate: ParticipantCard {
+                            delegate: Rectangle {
                                 id: participantCard
 
                                 readonly property int participantIndex:
@@ -306,14 +332,20 @@ Rectangle {
                                     + rowContainer.rowIndex * videoCallScreen.gridColumns
                                     + index
 
-                                isDarkMode: videoCallScreen.isDarkMode
-
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight
-
-                                _currentState: participantIndex === 0
-                                    ? ParticipantCard.State_1.State_1_Speaking
-                                    : ParticipantCard.State_1.State_1_Default
+                                color: "black"
+                                VideoOutput {
+                                    id: callOutput
+                                    anchors.fill: parent
+                                    Component.onCompleted: CallMedia.attachVideoOutput(participantCard.participantIndex === 0, videoSink)
+                                }
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.bottom: parent.bottom
+                                    color: "white"
+                                    text: participantCard.participantIndex === 0 ? qsTr("Вы") : qsTr("Собеседник")
+                                }
                             }
                         }
                     }
@@ -429,18 +461,20 @@ Rectangle {
 
                 ControlsButtonCallBar {
                     id: micButton
+                    onClicked: Call.toggleMic()
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {
                         MicIcon {
                             isDarkMode: videoCallScreen.isDarkMode
-                            currentState: MicIcon.State_1.State_1_Muted
+                            currentState: Call.micEnabled ? MicIcon.State_1.State_1_Active : MicIcon.State_1.State_1_Muted
                         }
                     }
                 }
 
                 ControlsButtonCallBar {
                     id: cameraButton
+                    onClicked: Call.toggleCamera()
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {

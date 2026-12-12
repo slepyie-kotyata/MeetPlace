@@ -1,5 +1,6 @@
 qt_add_library(core STATIC
 call/CallController.h
+media/CallMedia.h media/CallMedia.cpp
 media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
 media/OpusCodec.h media/OpusCodec.cpp
@@ -33,6 +34,7 @@ target_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(core PUBLIC
     Qt6::Core
+    Qt6::Gui
     Qt6::Network
     Qt6::Multimedia
     Qt6::WebSockets

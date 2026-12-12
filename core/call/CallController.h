@@ -18,6 +18,7 @@ class CallController : public QObject {
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
+    Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -30,6 +31,7 @@ class CallController : public QObject {
     // возможно перенести
     void peerJoined(const QString &peerId, const QString &name);
     void peerLeft(const QString &peerId);
+    void roomJoinedChanged(bool joined);
 
   public:
     CallController(QObject *parent = nullptr);
@@ -37,6 +39,11 @@ class CallController : public QObject {
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
+    QString roomId() const {
+        return currentRoomId;
+    }
+    Q_INVOKABLE QString newRoomId() const;
+    Q_INVOKABLE void joinRoom(const QString &roomId);
     PeerManager *getPeerManager() const {
         return peerManager;
     }
@@ -61,6 +68,7 @@ class CallController : public QObject {
 
   private:
     QString id;
+    QString currentRoomId;
     QUrl signalingUrl;
     ConnState connState;
     bool micEnabled;
@@ -71,6 +79,7 @@ class CallController : public QObject {
     QHash<QString, QString> peerStates;
     bool intentionalLeave = false;
     bool roomJoined = false;
+    QString pendingRoomId, pendingPeerId;
 
     // контроллеры
     void handleJoined(const QJsonObject &message);
@@ -88,5 +97,6 @@ class CallController : public QObject {
     void updatePeerConnectionState();
     // статус
     void setState(ConnState state);
+    void setRoomJoined(bool joined);
 };
 #endif

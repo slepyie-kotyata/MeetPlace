@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -44,6 +46,7 @@ Rectangle {
             target: screenLoader.item
 
             function onLeaveMeetingRequested() {
+                Call.leaveCall()
                 homeAppWindow.isMeetingOpen = false
             }
 
@@ -54,7 +57,7 @@ Rectangle {
     Rectangle {
         id: authCard
 
-        height: 223
+        height: 270
         width: 400
         anchors.centerIn: parent
         color: currentTokens.colors.panelColor
@@ -82,12 +85,20 @@ Rectangle {
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignTop
         }
+        Controls.TextField {
+            id: roomField
+            x: 40
+            y: 81
+            width: 320
+            placeholderText: qsTr("ID комнаты")
+            onAccepted: joinButton.clicked()
+        }
         MainButton_Light {
             id: mainButton_Light
             isDarkMode: homeAppWindow.isDarkMode
 
             x: 40
-            y: 144
+            y: 193
 
             height: 41
             width: 320
@@ -103,15 +114,16 @@ Rectangle {
             status_1: MainButton_Light.Status.Status_Default
 
             onClicked: {
+                Call.joinRoom(Call.newRoomId())
                 homeAppWindow.isMeetingOpen = true
             }
         }
         MainButton_Light {
-            id: mainButton_Light_1
+            id: joinButton
             isDarkMode: homeAppWindow.isDarkMode
 
             x: 40
-            y: 84
+            y: 135
 
             height: 41
             width: 320
@@ -124,6 +136,12 @@ Rectangle {
 
             mainButton_LightColor: currentTokens.colors.primaryColor
             labelColor: currentTokens.colors.textColor
+            onClicked: {
+                if (!roomField.text.trim())
+                    return
+                Call.joinRoom(roomField.text)
+                homeAppWindow.isMeetingOpen = true
+            }
         }
         Rectangle {
             id: frame_2

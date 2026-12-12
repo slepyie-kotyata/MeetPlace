@@ -1,5 +1,6 @@
 #include "call/PeerManager.h"
 #include "rtc/peerconnection.hpp"
+#include <QDebug>
 #include <QTimer>
 #include <memory>
 #include <qobject.h>
@@ -118,6 +119,28 @@ void PeerManager::setupCallbacks(const QString &peerId, const std::shared_ptr<rt
                     return;
                 }
 
+                if (stateStr == QStringLiteral("connected")) {
+                    rtc::Candidate local, remote;
+                    if (const auto peer = weakConnection.lock();
+                        peer && peer->getSelectedCandidatePair(&local, &remote)) {
+                        using Type = rtc::Candidate::Type;
+                        const auto kind = [](Type type) {
+                            switch (type) {
+                            case Type::Host:
+                                return "host";
+                            case Type::ServerReflexive:
+                                return "srflx";
+                            case Type::PeerReflexive:
+                                return "prflx";
+                            case Type::Relayed:
+                                return "relay";
+                            default:
+                                return "unknown";
+                            }
+                        };
+                        qInfo() << "Selected ICE candidate types:" << kind(local.type()) << kind(remote.type());
+                    }
+                }
                 emit peerStateChanged(peerId, stateStr);
             },
             Qt::QueuedConnection);
@@ -178,6 +201,12 @@ void PeerManager::removePeer(const QString &peerId) {
     peers.remove(peerId);
 
     if (connection) {
+        // Wait out in-flight library callbacks; queued Qt events also check
+        // the peer identity before delivery.
+        connection->onLocalDescription(nullptr);
+        connection->onLocalCandidate(nullptr);
+        connection->onStateChange(nullptr);
+        connection->onTrack(nullptr);
         connection->close();
     }
 };
