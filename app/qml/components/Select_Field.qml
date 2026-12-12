@@ -222,12 +222,14 @@ Rectangle {
                     Text {
                         anchors.fill: parent
                         anchors.leftMargin: 16
+                        anchors.rightMargin: 16
                         verticalAlignment: Text.AlignVCenter
                         visible: !select_Field.itemsEnabled || select_Field.items.length === 0
                         text: select_Field.itemsEnabled ? qsTr("Устройства не найдены") : qsTr("Список скоро появится")
                         font.family: "Inter"
                         font.pixelSize: 14
                         color: select_Field.currentTokens.colors.subtextColor
+                        elide: Text.ElideRight
                     }
                 }
     }

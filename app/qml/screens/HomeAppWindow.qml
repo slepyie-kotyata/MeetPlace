@@ -57,7 +57,7 @@ Rectangle {
     Rectangle {
         id: authCard
 
-        height: 270
+        height: 223
         width: 400
         anchors.centerIn: parent
         color: currentTokens.colors.panelColor
@@ -85,20 +85,12 @@ Rectangle {
             textFormat: Text.PlainText
             verticalAlignment: Text.AlignTop
         }
-        Controls.TextField {
-            id: roomField
-            x: 40
-            y: 81
-            width: 320
-            placeholderText: qsTr("ID комнаты")
-            onAccepted: joinButton.clicked()
-        }
         MainButton_Light {
             id: mainButton_Light
             isDarkMode: homeAppWindow.isDarkMode
 
             x: 40
-            y: 193
+            y: 144
 
             height: 41
             width: 320
@@ -114,16 +106,18 @@ Rectangle {
             status_1: MainButton_Light.Status.Status_Default
 
             onClicked: {
-                Call.joinRoom(Call.newRoomId())
                 homeAppWindow.isMeetingOpen = true
+                const room = Call.newRoomId()
+                console.info("Meeting ID: " + room)
+                Call.joinRoom(room)
             }
         }
         MainButton_Light {
-            id: joinButton
+            id: mainButton_Light_1
             isDarkMode: homeAppWindow.isDarkMode
 
             x: 40
-            y: 135
+            y: 84
 
             height: 41
             width: 320
@@ -136,12 +130,7 @@ Rectangle {
 
             mainButton_LightColor: currentTokens.colors.primaryColor
             labelColor: currentTokens.colors.textColor
-            onClicked: {
-                if (!roomField.text.trim())
-                    return
-                Call.joinRoom(roomField.text)
-                homeAppWindow.isMeetingOpen = true
-            }
+            onClicked: joinDialog.open()
         }
         Rectangle {
             id: frame_2
@@ -158,6 +147,43 @@ Rectangle {
             color: "transparent"
         }
     }
+    // Temporary room-code prompt until the meeting flow is available in the UI.
+    Controls.Dialog {
+        id: joinDialog
+
+        anchors.centerIn: parent
+        width: 320
+        modal: true
+        title: qsTr("Присоединиться к встрече")
+        palette.window: currentTokens.colors.panelColor
+        palette.windowText: currentTokens.colors.textColor
+        palette.button: currentTokens.colors.panelColor
+        palette.buttonText: currentTokens.colors.textColor
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+
+        onAboutToShow: roomField.clear()
+        onOpened: roomField.forceActiveFocus()
+        onAccepted: {
+            const room = roomField.text.trim()
+            if (!room)
+                return
+            homeAppWindow.isMeetingOpen = true
+            Call.joinRoom(room)
+        }
+
+        Component.onCompleted: standardButton(Controls.Dialog.Ok).enabled = Qt.binding(() => roomField.text.trim().length > 0)
+
+        contentItem: ControlsTextField {
+            id: roomField
+            isDarkMode: homeAppWindow.isDarkMode
+            controlsTextFieldPlaceholder: qsTr("ID комнаты")
+            onAccepted: {
+                if (text.trim())
+                    joinDialog.accept()
+            }
+        }
+    }
+
     Rectangle {
         id: frame_1
 

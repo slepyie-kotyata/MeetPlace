@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import MeetPlace.Core
 import "../../components"
 import "../../theme/DesignTokens" as Tokens
@@ -114,6 +113,7 @@ Rectangle {
 
         clip: true
         currentProperty_1: AudioManager.metering ? MicrophoneTestButton.Property_1.Property_1_Active : MicrophoneTestButton.Property_1.Property_1_Default
+        inputLevel: AudioManager.inputLevel
 
         isDarkMode: settingsSound.isDarkMode
         onClicked: {
@@ -184,17 +184,15 @@ Rectangle {
             valueWidth: 214
         }
 
-    ProgressBar {
-        x: 282
-        y: 186
-        width: 265
-        value: AudioManager.inputLevel
-    }
     Text {
-        x: 282
-        y: 245
+        anchors.left: microphoneTestButton.left
+        anchors.top: microphoneTestButton.bottom
+        anchors.topMargin: 4
         width: 265
         text: settingsSound.mediaError
+        visible: text.length > 0
+        textFormat: Text.PlainText
+        font.family: "Inter"
         color: settingsSound.currentTokens.colors.dangerColor
         wrapMode: Text.Wrap
     }

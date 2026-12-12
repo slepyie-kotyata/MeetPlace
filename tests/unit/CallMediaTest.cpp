@@ -155,10 +155,15 @@ class CallMediaTest : public QObject {
             }
             QCOMPARE(mediaA.remoteVideo()->videoFrame().size(), image.size());
             QCOMPARE(mediaB.remoteVideo()->videoFrame().size(), image.size());
+            QVERIFY(mediaA.localVideoAvailable());
+            QVERIFY(mediaB.localVideoAvailable());
+            QVERIFY(mediaA.remoteVideoAvailable());
+            QVERIFY(mediaB.remoteVideoAvailable());
             b.leaveCall();
             QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
-            QVERIFY(!mediaA.remoteVideo()->videoFrame().isValid());
-            QVERIFY(!mediaB.remoteVideo()->videoFrame().isValid());
+            QVERIFY(!mediaA.remoteVideoAvailable());
+            QVERIFY(!mediaB.remoteVideoAvailable());
+            QVERIFY(!mediaB.localVideoAvailable());
         }
         a.leaveCall();
     }

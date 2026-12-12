@@ -19,6 +19,7 @@ class CallController : public QObject {
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
     Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
+    Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -41,6 +42,9 @@ class CallController : public QObject {
     bool isCameraEnabled() const;
     QString roomId() const {
         return currentRoomId;
+    }
+    QAbstractItemModel *participants() const {
+        return peerModel;
     }
     Q_INVOKABLE QString newRoomId() const;
     Q_INVOKABLE void joinRoom(const QString &roomId);

@@ -10,6 +10,7 @@ Rectangle {
     property bool isDarkMode: false
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     property int currentProperty_1: CameraPreview.Property_1.Property_1_Default
+    property string errorMessage: ""
 
     width: 352
     height: 198
@@ -22,8 +23,8 @@ Rectangle {
         id: element
 
         anchors.centerIn: parent
-        height: 22
-        width: 119
+        width: cameraPreview.errorMessage ? parent.width - 24 : 119
+        height: cameraPreview.errorMessage ? implicitHeight : 22
 
         color: currentTokens.colors.textColor
         font.family: "Inter"
@@ -33,8 +34,9 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         lineHeight: 22.40
         lineHeightMode: Text.FixedHeight
-        text: qsTr("Предпросмотр")
+        text: cameraPreview.errorMessage || qsTr("Предпросмотр")
         textFormat: Text.PlainText
+        wrapMode: Text.Wrap
     }
 
     states: [

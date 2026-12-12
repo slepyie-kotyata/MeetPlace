@@ -95,6 +95,8 @@ struct CallMedia::Impl {
     LocalCameraManager &camera;
     AudioCaptureEncoder capture;
     QVideoSink local, remote;
+    bool hasLocalVideo = false;
+    bool hasRemoteVideo = false;
     QMetaObject::Connection localOutput, remoteOutput;
     QTimer drain;
     QElapsedTimer clock;
@@ -304,6 +306,14 @@ struct CallMedia::Impl {
 CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCameraManager &camera)
     : impl(std::make_unique<Impl>(controller, *this, audio, camera)) {
     auto &state = *impl;
+    connect(&state.local, &QVideoSink::videoFrameChanged, this, [this, &state](const QVideoFrame &frame) {
+        if (std::exchange(state.hasLocalVideo, frame.isValid()) != frame.isValid())
+            emit localVideoAvailableChanged();
+    });
+    connect(&state.remote, &QVideoSink::videoFrameChanged, this, [this, &state](const QVideoFrame &frame) {
+        if (std::exchange(state.hasRemoteVideo, frame.isValid()) != frame.isValid())
+            emit remoteVideoAvailableChanged();
+    });
     auto *manager = controller.getPeerManager();
     manager->setPrepareMedia([&state](const QString &id, const auto &connection, bool offerer) {
         return state.inRoom && state.prepare(id, connection, offerer);
@@ -364,6 +374,14 @@ QVideoSink *CallMedia::localVideo() {
 }
 QVideoSink *CallMedia::remoteVideo() {
     return &impl->remote;
+}
+
+bool CallMedia::localVideoAvailable() const {
+    return impl->hasLocalVideo;
+}
+
+bool CallMedia::remoteVideoAvailable() const {
+    return impl->hasRemoteVideo;
 }
 
 void CallMedia::attachVideoOutput(bool local, QVideoSink *output) {

@@ -76,13 +76,13 @@ Rectangle {
         anchors.topMargin: 186
 
         clip: true
-        currentProperty_1: CameraPreview.Property_1.Property_1_Default
         isDarkMode: settingsCamera.isDarkMode
+        errorMessage: settingsCamera.mediaError
 
         VideoOutput {
             id: previewOutput
             anchors.fill: parent
-            visible: LocalCameraManager.active
+            visible: LocalCameraManager.active && !cameraPreview.errorMessage
         }
     }
 
@@ -126,16 +126,6 @@ Rectangle {
         }
         valueColor: settingsCamera.currentTokens.colors.textColor
         valueWidth: 214
-    }
-
-    Text {
-        anchors.left: cameraPreview.left
-        anchors.top: cameraPreview.bottom
-        anchors.topMargin: 8
-        width: cameraPreview.width
-        color: settingsCamera.currentTokens.colors.dangerColor
-        text: settingsCamera.mediaError
-        wrapMode: Text.Wrap
     }
 
     Text {
