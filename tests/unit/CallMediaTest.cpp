@@ -11,6 +11,8 @@
 #include <QTest>
 #include <QUrlQuery>
 #include <QWebSocketServer>
+#include <juice/juice.h>
+#include <utility>
 
 namespace {
 class SignalingFixture : public QWebSocketServer {
@@ -54,8 +56,18 @@ class SignalingFixture : public QWebSocketServer {
 class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
+    void callsAndRejoin_data() {
+        QTest::addColumn<bool>("relayOnly");
+        QTest::newRow("direct") << false;
+        // Keep the loopback TURN fixture independent of deployed signaling.
+        if (qEnvironmentVariableIsEmpty("MEETPLACE_TEST_SIGNALING_URL"))
+            QTest::newRow("relay-only") << true;
+    }
+
     void callsAndRejoin() {
+        QFETCH(bool, relayOnly);
         SignalingFixture fixture;
+        std::unique_ptr<juice_server_t, decltype(&juice_server_destroy)> turn(nullptr, juice_server_destroy);
         auto url = QUrl(qEnvironmentVariable("MEETPLACE_TEST_SIGNALING_URL"));
         if (url.isEmpty()) {
             QVERIFY(fixture.listen(QHostAddress::LocalHost));
@@ -69,9 +81,25 @@ class CallMediaTest : public QObject {
             connect(call, &CallController::errorOccurred, this,
                     [](const QString &code, const QString &message) { qWarning() << code << message; });
         }
-        const rtc::Configuration lan;
-        QVERIFY(a.getPeerManager()->setConfiguration(lan));
-        QVERIFY(b.getPeerManager()->setConfiguration(lan));
+        rtc::Configuration ice;
+        if (relayOnly) {
+            juice_server_credentials_t credentials{"loopback", "fixture-only", 8};
+            juice_server_config_t config{};
+            config.bind_address = "127.0.0.1";
+            config.external_address = "127.0.0.1";
+            config.credentials = &credentials;
+            config.credentials_count = 1;
+            config.max_allocations = 8;
+            config.realm = "MeetPlace test";
+            turn.reset(juice_server_create(&config));
+            QVERIFY(turn);
+            const auto port = juice_server_get_port(turn.get());
+            QVERIFY(port != 0);
+            ice.iceServers.emplace_back("127.0.0.1", port, credentials.username, credentials.password);
+            ice.iceTransportPolicy = rtc::TransportPolicy::Relay;
+        }
+        QVERIFY(a.getPeerManager()->setConfiguration(ice));
+        QVERIFY(b.getPeerManager()->setConfiguration(ice));
         QSignalSpy audioAtA(&mediaA, &CallMedia::audioFrameDecoded);
         QSignalSpy audioAtB(&mediaB, &CallMedia::audioFrameDecoded);
         QAudioFormat format;
@@ -93,6 +121,15 @@ class CallMediaTest : public QObject {
                 a.getState() == CallController::Connected || a.getState() == CallController::Disconnected, 15000);
             QCOMPARE(a.getState(), CallController::Connected);
             QTRY_COMPARE_WITH_TIMEOUT(b.getState(), CallController::Connected, 15000);
+            if (relayOnly) {
+                for (const auto &[call, id] : {std::pair{&a, "user2"}, std::pair{&b, "user1"}}) {
+                    rtc::Candidate local, remote;
+                    const auto peer = call->getPeerManager()->createPeer(QString::fromLatin1(id));
+                    QVERIFY(peer && peer->getSelectedCandidatePair(&local, &remote));
+                    QCOMPARE(local.type(), rtc::Candidate::Type::Relayed);
+                    QCOMPARE(remote.type(), rtc::Candidate::Type::Relayed);
+                }
+            }
             a.micToggleConfirmed(true);
             b.micToggleConfirmed(true);
             a.cameraToggleConfirmed(true);

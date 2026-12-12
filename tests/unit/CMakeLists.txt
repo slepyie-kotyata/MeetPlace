@@ -69,5 +69,5 @@ target_link_libraries(audio-playback-tests PRIVATE Qt6::Test core)
 add_test(NAME audio-playback-tests COMMAND audio-playback-tests)
 
 qt_add_executable(call-media-tests CallMediaTest.cpp)
-target_link_libraries(call-media-tests PRIVATE Qt6::Test core)
+target_link_libraries(call-media-tests PRIVATE Qt6::Test core LibJuice::LibJuice)
 add_test(NAME call-media-tests COMMAND call-media-tests)

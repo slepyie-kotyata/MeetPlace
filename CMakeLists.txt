@@ -88,6 +88,8 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/paullouisageneau/libdatachannel.git
     GIT_TAG 6b1e2e620f1e37f0eafeee702eaea0043cb305fd
     GIT_SUBMODULES_RECURSE TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR>
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyRelayPolicy.cmake"
 )
 
 FetchContent_MakeAvailable(libdatachannel)
