@@ -6,6 +6,7 @@
 #include <QMediaCaptureSession>
 #include <QMediaDevices>
 #include <QObject>
+#include <QPointer>
 #include <QVariantList>
 #include <QVideoSink>
 
@@ -41,6 +42,9 @@ class LocalCameraManager : public QObject {
     void selectedCameraChanged();
     void videoSinkChanged();
     void frameArrived(int width, int height, int pixelFormat);
+    // Delivered in this object's thread; consumers must establish their own
+    // ownership and thread policy before retaining or mapping the frame.
+    void videoFrameAvailable(const QVideoFrame &frame);
     void cameraStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
 
@@ -55,6 +59,8 @@ class LocalCameraManager : public QObject {
     QMediaDevices *m_devices = nullptr;
     QCamera *m_camera = nullptr;
     QMediaCaptureSession *m_session = nullptr;
+    QVideoSink *m_captureSink = nullptr;
+    QPointer<QVideoSink> m_previewSink;
     QVariantList m_cameras;
     bool m_active = false;
     QString m_lastDeviceId; // последняя успешно открытая камера (для toggle)

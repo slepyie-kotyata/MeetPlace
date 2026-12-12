@@ -8,8 +8,19 @@
 #include <algorithm>
 
 LocalCameraManager::LocalCameraManager(QObject *parent)
-    : QObject(parent), m_devices(new QMediaDevices(this)), m_session(new QMediaCaptureSession(this)) {
+    : QObject(parent), m_devices(new QMediaDevices(this)), m_session(new QMediaCaptureSession(this)),
+      m_captureSink(new QVideoSink(this)) {
     refreshCameraList();
+
+    m_session->setVideoSink(m_captureSink);
+    connect(m_captureSink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
+        if (m_previewSink)
+            m_previewSink->setVideoFrame(frame);
+        if (frame.isValid()) {
+            emit frameArrived(frame.width(), frame.height(), int(frame.pixelFormat()));
+            emit videoFrameAvailable(frame);
+        }
+    });
 
     connect(m_devices, &QMediaDevices::videoInputsChanged, this, &LocalCameraManager::handleVideoInputsChanged);
 }
@@ -31,25 +42,17 @@ QString LocalCameraManager::selectedCameraId() const {
 }
 
 QVideoSink *LocalCameraManager::videoSink() const {
-    return m_session->videoSink();
+    return m_previewSink;
 }
 
 void LocalCameraManager::setVideoSink(QVideoSink *sink) {
-    QVideoSink *old = m_session->videoSink();
-    if (old == sink)
+    if (m_previewSink == sink)
         return;
-    if (old)
-        disconnect(old, nullptr, this, nullptr);
-
-    m_session->setVideoSink(sink);
-
-    if (sink) {
-        connect(sink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
-            if (frame.isValid()) {
-                emit frameArrived(frame.width(), frame.height(), int(frame.pixelFormat()));
-            }
-        });
-    }
+    if (m_previewSink)
+        disconnect(m_previewSink, &QObject::destroyed, this, nullptr);
+    m_previewSink = sink;
+    if (sink)
+        connect(sink, &QObject::destroyed, this, [this] { emit videoSinkChanged(); });
     emit videoSinkChanged();
 }
 

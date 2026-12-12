@@ -51,3 +51,7 @@ add_test(NAME opus-frame-encoder-tests COMMAND opus-frame-encoder-tests)
 qt_add_executable(latest-video-frame-tests LatestVideoFrameTest.cpp)
 target_link_libraries(latest-video-frame-tests PRIVATE Qt6::Test core)
 add_test(NAME latest-video-frame-tests COMMAND latest-video-frame-tests)
+
+qt_add_executable(camera-frame-routing-tests CameraFrameRoutingTest.cpp)
+target_link_libraries(camera-frame-routing-tests PRIVATE Qt6::Test core)
+add_test(NAME camera-frame-routing-tests COMMAND camera-frame-routing-tests)
