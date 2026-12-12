@@ -7,6 +7,7 @@ media/OpusFrameEncoder.h media/OpusFrameEncoder.cpp
 media/AudioCaptureEncoder.h media/AudioCaptureEncoder.cpp
 media/OpusTrackSender.h media/OpusTrackSender.cpp
 media/OpusReceiveDecoder.h media/OpusReceiveDecoder.cpp
+media/IncomingOpusTrack.h media/IncomingOpusTrack.cpp
 media/AudioFrameMailbox.h media/AudioFrameMailbox.cpp
 media/AudioPlayback.h media/AudioPlayback.cpp
 media/H264Codec.h media/H264Codec.cpp

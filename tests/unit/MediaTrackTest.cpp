@@ -1,8 +1,8 @@
 #include "call/PeerManager.h"
 #include "media/AudioFrameMailbox.h"
 #include "media/H264Codec.h"
+#include "media/IncomingOpusTrack.h"
 #include "media/OpusCodec.h"
-#include "media/OpusReceiveDecoder.h"
 
 #include <QTest>
 #include <rtc/h264rtpdepacketizer.hpp>
@@ -44,9 +44,9 @@ class MediaTrackTest : public QObject {
             H264Codec videoReceiver{160, 120};
         };
         const auto state = std::make_shared<ReceiveState>();
-        const auto audioReceiver = std::make_shared<OpusReceiveDecoder>();
         AudioFrameMailbox audioMailbox;
         const auto audioHandle = audioMailbox.handle();
+        std::unique_ptr<IncomingOpusTrack> incomingAudio;
         QObject::connect(&audioMailbox, &AudioFrameMailbox::frameReady, &audioMailbox,
                          [state](const QByteArray &pcm, quint32 timestamp) {
                              if (pcm.size() == OpusCodec::FrameSamples * int(sizeof(std::int16_t)) && timestamp == 960)
@@ -74,41 +74,26 @@ class MediaTrackTest : public QObject {
                 std::make_shared<rtc::RtpPacketizationConfig>(2222, "video", 96, 90000)));
             return true;
         });
-        QObject::connect(
-            &receiver, &PeerManager::remoteTrackReady, &receiver,
-            [&](const QString &, const std::shared_ptr<rtc::Track> &track) {
-                remoteTracks.push_back(track);
-                if (track->mid() == "audio") {
-                    track->setMediaHandler(std::make_shared<rtc::RtpDepacketizer>(48000));
-                    track->onFrame([state, audioReceiver, audioHandle](rtc::binary bytes, rtc::FrameInfo info) {
-                        try {
-                            const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
-                            const auto samples = audioReceiver->decode({data, bytes.size()});
-                            if (samples &&
-                                !AudioFrameMailbox::post(
-                                    audioHandle,
-                                    QByteArray(reinterpret_cast<const char *>(samples->data()),
-                                               static_cast<qsizetype>(samples->size() * sizeof(std::int16_t))),
-                                    info.timestamp))
-                                state->failed = true;
-                        } catch (...) {
-                            state->failed = true;
-                        }
-                    });
-                } else if (track->mid() == "video") {
-                    track->setMediaHandler(std::make_shared<rtc::H264RtpDepacketizer>());
-                    track->onFrame([state](rtc::binary bytes, rtc::FrameInfo) {
-                        try {
-                            const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
-                            auto frame = state->videoReceiver.decode({data, bytes.size()});
-                            if (frame.width == 160 && frame.height == 120)
-                                ++state->videoFrames;
-                        } catch (...) {
-                            state->failed = true;
-                        }
-                    });
-                }
-            });
+        QObject::connect(&receiver, &PeerManager::remoteTrackReady, &receiver,
+                         [&](const QString &, const std::shared_ptr<rtc::Track> &track) {
+                             remoteTracks.push_back(track);
+                             if (track->mid() == "audio") {
+                                 track->setMediaHandler(std::make_shared<rtc::RtpDepacketizer>(48000));
+                                 incomingAudio = std::make_unique<IncomingOpusTrack>(track, audioHandle);
+                             } else if (track->mid() == "video") {
+                                 track->setMediaHandler(std::make_shared<rtc::H264RtpDepacketizer>());
+                                 track->onFrame([state](rtc::binary bytes, rtc::FrameInfo) {
+                                     try {
+                                         const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
+                                         auto frame = state->videoReceiver.decode({data, bytes.size()});
+                                         if (frame.width == 160 && frame.height == 120)
+                                             ++state->videoFrames;
+                                     } catch (...) {
+                                         state->failed = true;
+                                     }
+                                 });
+                             }
+                         });
         QVERIFY(sender.createPeer("receiver"));
         QVERIFY(receiver.createPeer("sender"));
         sender.createOffer("receiver");
@@ -123,10 +108,11 @@ class MediaTrackTest : public QObject {
         video->sendFrame(reinterpret_cast<const std::byte *>(h264.data()), h264.size(), rtc::FrameInfo(3000));
         QTRY_VERIFY_WITH_TIMEOUT(state->audioFrames == 1 && state->videoFrames == 1, 5000);
         QVERIFY(!state->failed);
+        QVERIFY(incomingAudio && !incomingAudio->failed());
+        incomingAudio->close();
         sender.closeAll();
         receiver.closeAll();
         audioMailbox.close();
-        audioReceiver->close();
     }
 
     void sendTracksAndReconnect() {
