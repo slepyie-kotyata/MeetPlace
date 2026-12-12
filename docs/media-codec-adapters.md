@@ -67,3 +67,26 @@ state across chunks; one input sample is retained for interpolation. This simple
 resampler has no anti-alias filter, so downsampling quality is not suitable to
 assume for production. It is not connected to capture or playback; device
 formats, bounded queues, quality, drift and lifecycle still need validation.
+`AudioCaptureEncoder` can subscribe to `AudioManager` PCM, but is not yet
+owned or started by a call. Its reset restarts sample timestamps at zero, so a
+sender must handle capture restarts without making RTP time go backwards.
+
+## Track and audio queue lifecycle audit
+
+In the pinned libdatachannel revision, `Track::sendFrame` copies the frame and
+returns `void`: a non-throwing call does not confirm transport delivery, and
+`isOpen()` is only a snapshot. Closing a track resets its callbacks; frame
+callbacks use libdatachannel's synchronized callback wrapper. The incoming
+adapter additionally closes its decoder under a mutex and its mailbox before
+session teardown. The mailbox bounds pending PCM to 500 ms, suppresses queued
+delivery after close, and reports a full queue separately from a fatal posting
+error. This is tail dropping, not jitter buffering or packet-loss concealment.
+The track test exercises overflow with a real encoded packet, but does not
+prove bounded end-to-end latency or device playback.
+
+`LatestVideoFrame` retains a `QVideoFrame`, not necessarily independent CPU
+pixels. It must not be used to move an arbitrary GPU-backed frame to an encoder
+thread without a backend-safe ownership and mapping strategy. Likewise, the
+current audio playback requires 48 kHz mono PCM16 support on the selected output
+device; no output conversion, jitter handling or timestamp scheduling is
+implemented. These components are prototypes, not an integrated call.
