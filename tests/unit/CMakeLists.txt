@@ -47,3 +47,7 @@ add_test(NAME pcm-converter-tests COMMAND pcm-converter-tests)
 qt_add_executable(opus-frame-encoder-tests OpusFrameEncoderTest.cpp)
 target_link_libraries(opus-frame-encoder-tests PRIVATE Qt6::Test core)
 add_test(NAME opus-frame-encoder-tests COMMAND opus-frame-encoder-tests)
+
+qt_add_executable(latest-video-frame-tests LatestVideoFrameTest.cpp)
+target_link_libraries(latest-video-frame-tests PRIVATE Qt6::Test core)
+add_test(NAME latest-video-frame-tests COMMAND latest-video-frame-tests)
