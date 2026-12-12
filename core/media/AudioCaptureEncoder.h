@@ -8,12 +8,16 @@
 #include <QObject>
 #include <memory>
 
+class AudioManager;
+
 // Synchronous capture-side adapter. All methods must run in its Qt thread.
 // Reset when the source stops or changes, even if the next format is identical.
 class AudioCaptureEncoder : public QObject {
     Q_OBJECT
   public:
     explicit AudioCaptureEncoder(QObject *parent = nullptr);
+    // The manager and encoder must share a Qt thread. Passing nullptr detaches.
+    void setAudioManager(AudioManager *manager);
 
   public slots:
     void processPcm(const QByteArray &pcm, const QAudioFormat &format);
@@ -28,4 +32,5 @@ class AudioCaptureEncoder : public QObject {
     std::unique_ptr<PcmConverter> converter;
     std::unique_ptr<OpusFrameEncoder> encoder;
     quint64 generation = 0;
+    QMetaObject::Connection pcmConnection, inputConnection, meterConnection, destroyedConnection;
 };

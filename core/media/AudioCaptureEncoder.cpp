@@ -1,8 +1,31 @@
 #include "media/AudioCaptureEncoder.h"
+#include "media/AudioManager.h"
 
+#include <QThread>
 #include <exception>
 
 AudioCaptureEncoder::AudioCaptureEncoder(QObject *parent) : QObject(parent) {}
+
+void AudioCaptureEncoder::setAudioManager(AudioManager *manager) {
+    if (manager && manager->thread() != thread()) {
+        emit errorOccurred(QStringLiteral("AudioManager must share the encoder thread"));
+        return;
+    }
+    disconnect(pcmConnection);
+    disconnect(inputConnection);
+    disconnect(meterConnection);
+    disconnect(destroyedConnection);
+    reset();
+    if (!manager)
+        return;
+    pcmConnection = connect(manager, &AudioManager::pcmAvailable, this, &AudioCaptureEncoder::processPcm);
+    inputConnection = connect(manager, &AudioManager::selectedInputChanged, this, &AudioCaptureEncoder::reset);
+    meterConnection = connect(manager, &AudioManager::meteringChanged, this, [this, manager] {
+        if (!manager->metering())
+            reset();
+    });
+    destroyedConnection = connect(manager, &QObject::destroyed, this, &AudioCaptureEncoder::reset);
+}
 
 void AudioCaptureEncoder::reset() {
     ++generation;

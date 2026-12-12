@@ -1,4 +1,5 @@
 #include "media/AudioCaptureEncoder.h"
+#include "media/AudioManager.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -50,6 +51,28 @@ class AudioCaptureEncoderTest : public QObject {
         });
         capture.processPcm(QByteArray(6000, '\0'), format);
         QCOMPARE(count, 1);
+    }
+
+    void managerLifecycle() {
+        AudioCaptureEncoder capture;
+        AudioManager manager;
+        QSignalSpy packets(&capture, &AudioCaptureEncoder::packetReady);
+        QAudioFormat format;
+        format.setSampleRate(48000);
+        format.setChannelCount(1);
+        format.setSampleFormat(QAudioFormat::Int16);
+        const QByteArray pcm(1922, '\0');
+        capture.setAudioManager(&manager);
+        emit manager.pcmAvailable(pcm, format);
+        emit manager.pcmAvailable(pcm, format);
+        QCOMPARE(packets.size(), 2);
+        QCOMPARE(packets[1][1].toULongLong(), 960);
+        emit manager.selectedInputChanged();
+        emit manager.pcmAvailable(pcm, format);
+        QCOMPARE(packets[2][1].toULongLong(), 0);
+        capture.setAudioManager(nullptr);
+        emit manager.pcmAvailable(pcm, format);
+        QCOMPARE(packets.size(), 3);
     }
 };
 
