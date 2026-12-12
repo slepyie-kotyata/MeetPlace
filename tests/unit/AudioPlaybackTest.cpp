@@ -1,4 +1,5 @@
 #include "media/AudioPlayback.h"
+#include "media/AudioFrameMailbox.h"
 
 #include <QSignalSpy>
 #include <QTest>
@@ -21,6 +22,19 @@ class AudioPlaybackTest : public QObject {
         playback.setVolume(2.0f);
         playback.stop();
         playback.stop();
+    }
+
+    void mailboxDelivery() {
+        AudioPlayback playback;
+        AudioFrameMailbox mailbox;
+        QSignalSpy drops(&playback, &AudioPlayback::audioDropped);
+        QVERIFY(playback.setMailbox(&mailbox));
+        QVERIFY(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 0));
+        QTRY_COMPARE(drops.size(), 1);
+        QVERIFY(playback.setMailbox(nullptr));
+        QVERIFY(AudioFrameMailbox::post(mailbox.handle(), QByteArray(1920, '\0'), 960));
+        QCoreApplication::processEvents();
+        QCOMPARE(drops.size(), 1);
     }
 };
 

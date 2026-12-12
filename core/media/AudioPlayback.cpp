@@ -1,4 +1,5 @@
 #include "media/AudioPlayback.h"
+#include "media/AudioFrameMailbox.h"
 
 #include <QAudioFormat>
 #include <QAudioSink>
@@ -40,6 +41,17 @@ void AudioPlayback::stop() {
 
 bool AudioPlayback::active() const {
     return sink && output && sink->error() == QAudio::NoError;
+}
+
+bool AudioPlayback::setMailbox(AudioFrameMailbox *mailbox) {
+    if (mailbox && mailbox->thread() != thread()) {
+        emit errorOccurred(QStringLiteral("Audio mailbox must share the playback thread"));
+        return false;
+    }
+    disconnect(mailboxConnection);
+    if (mailbox)
+        mailboxConnection = connect(mailbox, &AudioFrameMailbox::frameReady, this, &AudioPlayback::play);
+    return true;
 }
 
 void AudioPlayback::play(const QByteArray &pcm, quint32 timestamp) {

@@ -7,6 +7,7 @@
 
 class QAudioSink;
 class QIODevice;
+class AudioFrameMailbox;
 
 // Qt-thread-only playback prototype for 48 kHz mono PCM16.
 class AudioPlayback : public QObject {
@@ -17,6 +18,8 @@ class AudioPlayback : public QObject {
     bool start(const QAudioDevice &device);
     void stop();
     bool active() const;
+    // Mailbox and playback must share the Qt thread; nullptr detaches.
+    bool setMailbox(AudioFrameMailbox *mailbox);
 
   public slots:
     void play(const QByteArray &pcm, quint32 timestamp);
@@ -30,4 +33,5 @@ class AudioPlayback : public QObject {
     std::unique_ptr<QAudioSink> sink;
     QIODevice *output = nullptr;
     float volume = 1.0f;
+    QMetaObject::Connection mailboxConnection;
 };
