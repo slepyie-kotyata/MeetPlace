@@ -63,3 +63,7 @@ add_test(NAME audio-capture-encoder-tests COMMAND audio-capture-encoder-tests)
 qt_add_executable(audio-frame-mailbox-tests AudioFrameMailboxTest.cpp)
 target_link_libraries(audio-frame-mailbox-tests PRIVATE Qt6::Test core)
 add_test(NAME audio-frame-mailbox-tests COMMAND audio-frame-mailbox-tests)
+
+qt_add_executable(audio-playback-tests AudioPlaybackTest.cpp)
+target_link_libraries(audio-playback-tests PRIVATE Qt6::Test core)
+add_test(NAME audio-playback-tests COMMAND audio-playback-tests)
