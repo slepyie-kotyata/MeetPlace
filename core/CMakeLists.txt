@@ -5,6 +5,7 @@ media/AudioManager.h media/AudioManager.cpp
 media/OpusCodec.h media/OpusCodec.cpp
 media/H264Codec.h media/H264Codec.cpp
 media/VideoFrameConverter.h media/VideoFrameConverter.cpp
+media/PcmConverter.h media/PcmConverter.cpp
 models/PeerModel.h models/PeerModel.cpp
 call/PeerManager.h call/PeerManager.cpp)
 

@@ -51,3 +51,11 @@ dimensions and frames outside 16–4096 pixels. This path copies and converts
 whole frames and is not yet connected to devices, a worker queue or QML. Qt
 backend color conversion, GPU-backed frames, rotation and performance require
 real-device testing on all platforms.
+
+`PcmConverter` is an experimental streaming converter for interleaved Qt PCM
+(UInt8, Int16, Int32 or Float; 1–8 channels), averaging channels to mono and
+linearly interpolating to 48 kHz. It carries partial frames and interpolation
+state across chunks; one input sample is retained for interpolation. This simple
+resampler has no anti-alias filter, so downsampling quality is not suitable to
+assume for production. It is not connected to capture or playback; device
+formats, bounded queues, quality, drift and lifecycle still need validation.

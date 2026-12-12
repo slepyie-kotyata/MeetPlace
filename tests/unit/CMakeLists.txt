@@ -39,3 +39,7 @@ add_test(NAME bidirectional-codec-tests COMMAND bidirectional-codec-tests)
 qt_add_executable(video-frame-converter-tests VideoFrameConverterTest.cpp)
 target_link_libraries(video-frame-converter-tests PRIVATE Qt6::Test core)
 add_test(NAME video-frame-converter-tests COMMAND video-frame-converter-tests)
+
+qt_add_executable(pcm-converter-tests PcmConverterTest.cpp)
+target_link_libraries(pcm-converter-tests PRIVATE Qt6::Test core)
+add_test(NAME pcm-converter-tests COMMAND pcm-converter-tests)
