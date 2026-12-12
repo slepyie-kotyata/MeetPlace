@@ -9,6 +9,24 @@ services:
       - "8000:8000"
     volumes:
       - sqlite_data:/root/data
+  coturn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --realm=turn.example.ru
+      - --fingerprint
+      - --lt-cred-mech
+      - --user=${TURN_USERNAME}:${TURN_PASSWORD}
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers 
 
 volumes:
   sqlite_data:
