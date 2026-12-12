@@ -139,13 +139,31 @@ jobs:
           chmod +x linuxdeployqt.AppImage
           mkdir -p package
           cp build/release/app/appMeetPlace package/
-          # Mimer is an optional SQL driver and requires a separately installed SDK.
-          # Restore it even on failure so the install-qt-action cache stays intact.
-          mimer="$QT_ROOT_DIR/plugins/sqldrivers/libqsqlmimer.so"
-          if [ -f "$mimer" ]; then
-            mv "$mimer" "$RUNNER_TEMP/libqsqlmimer.so"
-            trap 'mv "$RUNNER_TEMP/libqsqlmimer.so" "$mimer"' EXIT
-          fi
+          # Optional SQL drivers may depend on database clients not installed on the runner.
+          # Restore excluded drivers even on failure so the Qt cache stays intact.
+          sql_drivers="$QT_ROOT_DIR/plugins/sqldrivers"
+          excluded_drivers=$(mktemp -d "$RUNNER_TEMP/qt-sqldrivers.XXXXXX")
+          restore_sql_drivers() {
+            local driver
+            for driver in "$excluded_drivers"/*.so; do
+              [ -e "$driver" ] || continue
+              mv "$driver" "$sql_drivers/"
+            done
+            rmdir "$excluded_drivers"
+          }
+          trap restore_sql_drivers EXIT
+          for driver in "$sql_drivers"/*.so; do
+            [ -f "$driver" ] || continue
+            dependencies=$(ldd "$driver" 2>&1) || {
+              echo "Failed to inspect $driver: $dependencies" >&2
+              exit 1
+            }
+            if [[ "$dependencies" == *"not found"* ]]; then
+              echo "Excluding optional SQL driver $driver:"
+              echo "$dependencies" | grep 'not found'
+              mv "$driver" "$excluded_drivers/"
+            fi
+          done
           APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
           # Check the packaged executable and shared objects without the build's Qt paths.
           while IFS= read -r -d '' binary; do
