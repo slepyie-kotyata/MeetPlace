@@ -1,7 +1,11 @@
 #include "call/PeerManager.h"
 #include "media/H264Codec.h"
 #include "media/OpusCodec.h"
+#include "media/OpusFrameEncoder.h"
+#include "media/PcmConverter.h"
+#include "media/VideoFrameConverter.h"
 
+#include <QImage>
 #include <QTest>
 #include <rtc/h264rtpdepacketizer.hpp>
 #include <rtc/h264rtppacketizer.hpp>
@@ -23,7 +27,7 @@ struct Receiver {
 struct Endpoint {
     std::shared_ptr<rtc::Track> audio, video;
     std::shared_ptr<Receiver> receiver = std::make_shared<Receiver>();
-    OpusCodec audioEncoder;
+    OpusFrameEncoder audioEncoder;
     H264Codec videoEncoder{160, 120};
 };
 
@@ -63,6 +67,8 @@ void prepare(Endpoint &endpoint, const std::shared_ptr<rtc::PeerConnection> &con
             const auto *data = reinterpret_cast<const std::uint8_t *>(bytes.data());
             const auto frame = state->video.decode({data, bytes.size()});
             if (frame.width != 160 || frame.height != 120)
+                state->failed = true;
+            else if (!i420ToVideoFrame(frame).isValid())
                 state->failed = true;
             state->videoTimestamps.push_back(info.timestamp);
         } catch (...) {
@@ -141,16 +147,28 @@ class BidirectionalCodecTest : public QObject {
             QVERIFY(answer.contains("H264/90000", Qt::CaseInsensitive));
             QVERIFY(offer.contains("packetization-mode=1;profile-level-id=42c00d"));
             QVERIFY(answer.contains("packetization-mode=1;profile-level-id=42c00d"));
-            const std::vector<std::int16_t> pcm(OpusCodec::FrameSamples, 2000);
-            const std::vector<std::uint8_t> pixels(160 * 120 * 3 / 2, 128);
+            QAudioFormat audioFormat;
+            audioFormat.setSampleRate(48000);
+            audioFormat.setChannelCount(1);
+            audioFormat.setSampleFormat(QAudioFormat::Int16);
+            PcmConverter firstConverter(audioFormat), secondConverter(audioFormat);
+            // The streaming converter retains one sample for interpolation.
+            const std::vector<std::int16_t> pcm(OpusCodec::FrameSamples + 1, 2000);
+            QImage image(160, 120, QImage::Format_RGBA8888);
+            image.fill(Qt::gray);
+            const auto pixels = videoFrameToI420(QVideoFrame(image));
             for (int frame = 1; frame <= 5; ++frame) {
                 if (frame == 4) {
                     first.videoEncoder.requestKeyframe();
                     second.videoEncoder.requestKeyframe();
                 }
-                for (auto *endpoint : {&first, &second}) {
-                    const auto audio = endpoint->audioEncoder.encode(pcm);
-                    const auto video = endpoint->videoEncoder.encode(pixels);
+                for (auto [endpoint, converter] :
+                     {std::pair{&first, &firstConverter}, std::pair{&second, &secondConverter}}) {
+                    const auto input = std::span(pcm).first(frame == 1 ? pcm.size() : pcm.size() - 1);
+                    const auto converted = converter->convert(std::as_bytes(input));
+                    const auto audio = endpoint->audioEncoder.push(converted);
+                    QCOMPARE(audio.size(), std::size_t(1));
+                    const auto video = endpoint->videoEncoder.encode(pixels.pixels);
                     QVERIFY(!video.empty());
                     if (frame == 1 || frame == 4) {
                         QVERIFY(containsNal(video, 7));
@@ -158,8 +176,8 @@ class BidirectionalCodecTest : public QObject {
                         QVERIFY(containsNal(video, 5));
                         QVERIFY(matchesSpsProfile(video));
                     }
-                    endpoint->audio->sendFrame(reinterpret_cast<const std::byte *>(audio.data()), audio.size(),
-                                               rtc::FrameInfo(frame * 960));
+                    endpoint->audio->sendFrame(reinterpret_cast<const std::byte *>(audio[0].packet.data()),
+                                               audio[0].packet.size(), rtc::FrameInfo(audio[0].timestamp + 960));
                     endpoint->video->sendFrame(reinterpret_cast<const std::byte *>(video.data()), video.size(),
                                                rtc::FrameInfo(frame * 3000));
                 }
