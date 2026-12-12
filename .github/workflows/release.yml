@@ -2,14 +2,9 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing version tag pointing to the current main commit
-        required: true
-        type: string
 
 concurrency:
-  group: release-${{ inputs.tag }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -17,38 +12,43 @@ permissions:
 
 jobs:
   verify:
-    name: Verify release target
+    name: Verify CI
+    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.target.outputs.sha }}
+      tag: ${{ steps.target.outputs.tag }}
     steps:
-      - name: Require main workflow
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "Release workflow must be run from main" >&2
-          exit 1
-
       - uses: actions/checkout@v4
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-
       - name: Validate main and release version
         id: target
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           release_sha=$(git rev-parse HEAD)
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           main_sha=$(git rev-parse refs/remotes/origin/main)
           if [ "$release_sha" != "$main_sha" ]; then
-            echo "Release tag must point to the current main commit" >&2
+            echo "Workflow must run on the current main commit" >&2
             exit 1
           fi
           version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
-          test -n "$version"
-          test "$RELEASE_TAG" = "v$version"
+          if [ -z "$version" ]; then
+            echo "Could not read project version from CMakeLists.txt" >&2
+            exit 1
+          fi
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "Release tag $tag already exists" >&2
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "Could not check whether release tag $tag exists" >&2
+              exit "$status"
+            fi
+          fi
           echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   ci:
     name: Full release CI
@@ -59,7 +59,7 @@ jobs:
 
   build:
     name: Release (${{ matrix.os }})
-    needs: [verify, ci]
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -78,13 +78,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.verify.outputs.sha }}
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Read and validate project version
         id: project
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
         run: |
           version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
           test -n "$version"
@@ -138,8 +138,8 @@ jobs:
           "$linuxdeployqt" package/appMeetPlace -qmldir=app/qml -no-translations -unsupported-allow-new-glibc
           tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
 
-      - name: Upload package for publication
-        uses: actions/upload-artifact@v4
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v2
         with:
           name: package-${{ matrix.os }}
           path: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
@@ -154,28 +154,30 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.sha }}
 
-      - name: Recheck release target
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          git fetch --no-tags origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-          test "$(git rev-parse refs/remotes/origin/main)" = "$VERIFIED_SHA"
-          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$VERIFIED_SHA"
-
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
           path: packages
           merge-multiple: true
 
+      - name: Recheck release target and create tag
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse refs/remotes/origin/main)" != "$VERIFIED_SHA" ]; then
+            echo "main changed during the release; run the workflow again" >&2
+            exit 1
+          fi
+          git push origin "$VERIFIED_SHA:refs/tags/$RELEASE_TAG"
+
       - name: Create release with verified packages
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" packages/* --verify-tag --title "$RELEASE_TAG" --generate-notes
