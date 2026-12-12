@@ -3,6 +3,7 @@ call/CallController.h
 media/LocalCameraManager.h media/LocalCameraManager.cpp
 media/AudioManager.h media/AudioManager.cpp
 media/OpusCodec.h media/OpusCodec.cpp
+media/OpusFrameEncoder.h media/OpusFrameEncoder.cpp
 media/H264Codec.h media/H264Codec.cpp
 media/VideoFrameConverter.h media/VideoFrameConverter.cpp
 media/PcmConverter.h media/PcmConverter.cpp

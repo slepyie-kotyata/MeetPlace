@@ -8,6 +8,11 @@ invalid input and codec errors are reported as exceptions. Packet loss
 concealment, resampling, device capture, RTP timestamps and audio playback are
 not implemented. Opus is lossy and introduces codec delay.
 
+`OpusFrameEncoder` collects variable-size 48 kHz mono input into 960-sample
+frames and returns encoded packets with sample-clock timestamps starting at
+zero; an input chunk is limited to one second. An RTP sender must establish its
+own timestamp base and account for stream lifetime and discontinuities.
+
 The build fetches libopus 1.5.2 at commit
 `5ec2f3c915d0529b94a3a302969c673531654824` from its upstream Git repository.
 Git and a C compiler are required in addition to the existing project build
