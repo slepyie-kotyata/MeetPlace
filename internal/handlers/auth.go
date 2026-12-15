@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"meet_place/internal/utils"
 	"net/http"
+	"time"
 )
 
 //TODO `POST /api/auth/register`;
@@ -22,22 +24,26 @@ type AuthRequest struct {
 func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 	var authReq AuthRequest
 	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"message": "invalid JSON payload",
-		})
+		http.Error(w, "invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+	if err := utils.Validate.Struct(authReq); err != nil {
+		http.Error(w, fmt.Sprintf("invalid form: %s", err.Error()), http.StatusBadRequest)
 		return
 	}
 
-	if err := utils.Validate.Struct(authReq); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"message": fmt.Sprintf("invalid form: %s", err.Error()),
-		})
+	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
+	defer cancel()
+	// TODO: проверка на существование
+	if hs.userRepo.UserExists(ctx, authReq.Email) {
+		http.Error(w, "user already exists", http.StatusConflict)
 		return
 	}
-	// TODO: проверка на существование
 	// TODO: создание
+	_, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+	}
 	// TODO: генерация токена
 	// TODO: выдача токена
 }

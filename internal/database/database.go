@@ -34,7 +34,7 @@ func seedTestUsers(db *gorm.DB) error {
 }
 
 type Database struct {
-	dbConn *gorm.DB
+	DBConn *gorm.DB
 }
 
 func NewDatabase() (*Database, error) {
@@ -52,12 +52,12 @@ func NewDatabase() (*Database, error) {
 	}
 
 	return &Database{
-		dbConn: db,
+		DBConn: db,
 	}, nil
 }
 
 func (d *Database) GetUserName(ctx context.Context, userId string) (string, error) {
-	user, err := gorm.G[models.User](d.dbConn).Where("id = ?", userId).First(ctx)
+	user, err := gorm.G[models.User](d.DBConn).Where("id = ?", userId).First(ctx)
 	if err != nil {
 		return "", err
 	}
