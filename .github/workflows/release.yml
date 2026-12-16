@@ -1,0 +1,232 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify release target
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - name: Require main workflow
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Release workflow must be run from main" >&2
+          exit 1
+
+      - uses: actions/checkout@v4
+      - name: Validate main and release version
+        id: target
+        run: |
+          set -euo pipefail
+          release_sha=$(git rev-parse HEAD)
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          main_sha=$(git rev-parse refs/remotes/origin/main)
+          if [ "$release_sha" != "$main_sha" ]; then
+            echo "Workflow must run on the current main commit" >&2
+            exit 1
+          fi
+          version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          if [ -z "$version" ]; then
+            echo "Could not read project version from CMakeLists.txt" >&2
+            exit 1
+          fi
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "Release tag $tag already exists" >&2
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "Could not check whether release tag $tag exists" >&2
+              exit "$status"
+            fi
+          fi
+          echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: Full release CI
+    needs: verify
+    uses: ./.github/workflows/client-ci.yml
+    with:
+      ref: ${{ needs.verify.outputs.sha }}
+
+  build:
+    name: Release (${{ matrix.os }})
+    needs: [verify, ci]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+            suffix: linux-x64.tar.gz
+          - os: macos-15
+            qt_arch: clang_64
+            suffix: macos-arm64.zip
+          - os: windows-2022
+            qt_arch: win64_msvc2022_64
+            suffix: windows-x64.zip
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+
+      - name: Read and validate project version
+        id: project
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          version=$(sed -nE '/^project\(MeetPlace/,/^\)/ s/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+          test -n "$version"
+          test "${RELEASE_TAG#v}" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.10.0'
+          host: ${{ runner.os == 'macOS' && 'mac' || runner.os == 'Windows' && 'windows' || 'linux' }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          modules: qtmultimedia qtwebsockets qtvirtualkeyboard
+          cache: true
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libpulse-dev libasound2-dev
+
+      - name: Configure
+        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+
+      - name: Build
+        run: cmake --build build/release --config Release --parallel 2
+
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          macdeployqt build/release/app/appMeetPlace.app -qmldir=app/qml -always-overwrite
+          ditto -c -k --sequesterRsrc --keepParent build/release/app/appMeetPlace.app "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}"
+
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = (Get-ChildItem build/release -Filter appMeetPlace.exe -Recurse | Select-Object -First 1).FullName
+          if (!$app) { throw "appMeetPlace.exe not found" }
+          windeployqt --qmldir app/qml --release $app
+          Compress-Archive -Path "$(Split-Path $app)/*" -DestinationPath "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -Force
+
+      - name: Package Linux app
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o linuxdeployqt.AppImage https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage
+          echo "974a87457ed26241b793bed7841978fcdf84158d13220e53833a06515f173b0b  linuxdeployqt.AppImage" | sha256sum -c -
+          chmod +x linuxdeployqt.AppImage
+          mkdir -p package
+          cp build/release/app/appMeetPlace package/
+          # Optional SQL drivers may depend on database clients not installed on the runner.
+          # Restore excluded drivers even on failure so the Qt cache stays intact.
+          sql_drivers="$QT_ROOT_DIR/plugins/sqldrivers"
+          excluded_drivers=$(mktemp -d "$RUNNER_TEMP/qt-sqldrivers.XXXXXX")
+          restore_sql_drivers() {
+            local driver
+            for driver in "$excluded_drivers"/*.so; do
+              [ -e "$driver" ] || continue
+              mv "$driver" "$sql_drivers/"
+            done
+            rmdir "$excluded_drivers"
+          }
+          trap restore_sql_drivers EXIT
+          for driver in "$sql_drivers"/*.so; do
+            [ -f "$driver" ] || continue
+            dependencies=$(ldd "$driver" 2>&1) || {
+              echo "Failed to inspect $driver: $dependencies" >&2
+              exit 1
+            }
+            if [[ "$dependencies" == *"not found"* ]]; then
+              echo "Excluding optional SQL driver $driver:"
+              echo "$dependencies" | grep 'not found'
+              mv "$driver" "$excluded_drivers/"
+            fi
+          done
+          APPIMAGE_EXTRACT_AND_RUN=1 ./linuxdeployqt.AppImage package/appMeetPlace -qmake="$QT_ROOT_DIR/bin/qmake" -qmldir=app/qml -extra-plugins=platforms/libqoffscreen.so -bundle-non-qt-libs -no-translations -unsupported-allow-new-glibc
+          # Check the packaged executable and shared objects without the build's Qt paths.
+          while IFS= read -r -d '' binary; do
+            dependencies=$(env -u LD_LIBRARY_PATH ldd "$binary" 2>&1) || {
+              echo "Failed to inspect $binary: $dependencies" >&2
+              exit 1
+            }
+            if [[ "$dependencies" == *"not found"* ]]; then
+              echo "Missing dependencies for $binary: $dependencies" >&2
+              exit 1
+            fi
+          done < <(find package -type f \( -name 'appMeetPlace' -o -name '*.so' -o -name '*.so.*' \) -print0)
+          # The GUI should stay running until timeout in an isolated offscreen session.
+          status=0
+          env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH -u QML_IMPORT_PATH \
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            timeout 15s package/appMeetPlace || status=$?
+          if [ "$status" -ne 124 ]; then
+            echo "Packaged app exited unexpectedly (status $status)" >&2
+            exit 1
+          fi
+          tar -czf "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -C package .
+
+      - name: Upload package for publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.os }}
+          path: MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [verify, ci, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Recheck release target and create tag
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse refs/remotes/origin/main)" != "$VERIFIED_SHA" ]; then
+            echo "main changed during the release; run the workflow again" >&2
+            exit 1
+          fi
+          git push origin "$VERIFIED_SHA:refs/tags/$RELEASE_TAG"
+
+      - name: Create release with verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" packages/* --verify-tag --title "$RELEASE_TAG" --generate-notes

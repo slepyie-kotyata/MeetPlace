@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import QtMultimedia
 import "../theme/DesignTokens" as Tokens
 
 Rectangle {
@@ -18,6 +19,9 @@ Rectangle {
     property bool isDarkMode: false
     property string userName: "Username 1"
     property int _currentState: ParticipantCard.State_1.State_1_Default
+    property bool videoVisible: false
+    property bool microphoneMuted: false
+    readonly property alias videoSink: videoOutput.videoSink
 
     readonly property var currentTokens:
         isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
@@ -32,6 +36,13 @@ Rectangle {
     border.width: Math.max(0.5, contentScale * 0.86)
     radius: Math.min(width, height) * 0.06
 
+    VideoOutput {
+        id: videoOutput
+        anchors.fill: parent
+        anchors.margins: participantCard.border.width
+        visible: participantCard.videoVisible
+    }
+
     Item {
         id: contentRoot
 
@@ -43,6 +54,7 @@ Rectangle {
         Shape {
             id: _vector
 
+            visible: !participantCard.videoVisible
             width: 108
             height: 108
             anchors.centerIn: parent
@@ -120,7 +132,8 @@ Rectangle {
             anchors.rightMargin: 10
             anchors.verticalCenter: username.verticalCenter
 
-            currentState: participantCard._currentState === ParticipantCard.State_1.State_1_Speaking
+            currentState: participantCard.microphoneMuted ? MicIcon.State_1.State_1_Muted
+                : participantCard._currentState === ParticipantCard.State_1.State_1_Speaking
                 ? MicIcon.State_1.State_1_Speaking
                 : MicIcon.State_1.State_1_Active
 

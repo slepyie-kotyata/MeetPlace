@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQml.Models
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -18,7 +20,45 @@ Rectangle {
 
     color: currentTokens.colors.backgroundColor
 
-    property int participantCount: 25
+    readonly property int participantCount: 1 + Math.min(1, remoteParticipants.count)
+    readonly property QtObject remoteParticipant: remoteParticipants.count ? remoteParticipants.objectAt(0) : null
+
+    Instantiator {
+        id: remoteParticipants
+        model: Call.participants
+        delegate: QtObject {
+            required property string name
+            required property bool isMicOn
+        }
+    }
+
+    Connections {
+        target: Call
+        function onErrorOccurred(code, message) {
+            callError.message = message
+            callError.open()
+        }
+    }
+
+    Dialog {
+        id: callError
+        property string message: ""
+        anchors.centerIn: parent
+        width: Math.min(360, videoCallScreen.width - 32)
+        modal: true
+        title: qsTr("Ошибка звонка")
+        standardButtons: Dialog.Ok
+        palette.window: videoCallScreen.currentTokens.colors.panelColor
+        palette.windowText: videoCallScreen.currentTokens.colors.textColor
+        palette.button: videoCallScreen.currentTokens.colors.panelColor
+        palette.buttonText: videoCallScreen.currentTokens.colors.textColor
+        contentItem: Label {
+            text: callError.message
+            textFormat: Text.PlainText
+            color: videoCallScreen.currentTokens.colors.textColor
+            wrapMode: Text.Wrap
+        }
+    }
 
     readonly property real gridSpacing: 12
 
@@ -306,14 +346,14 @@ Rectangle {
                                     + rowContainer.rowIndex * videoCallScreen.gridColumns
                                     + index
 
+                                readonly property bool isLocal: participantIndex === 0
                                 isDarkMode: videoCallScreen.isDarkMode
-
+                                userName: isLocal ? qsTr("Вы") : (videoCallScreen.remoteParticipant?.name || qsTr("Собеседник"))
+                                microphoneMuted: isLocal ? !Call.micEnabled : !videoCallScreen.remoteParticipant?.isMicOn
+                                videoVisible: isLocal ? CallMedia.localVideoAvailable : CallMedia.remoteVideoAvailable
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight
-
-                                _currentState: participantIndex === 0
-                                    ? ParticipantCard.State_1.State_1_Speaking
-                                    : ParticipantCard.State_1.State_1_Default
+                                Component.onCompleted: CallMedia.attachVideoOutput(isLocal, videoSink)
                             }
                         }
                     }
@@ -429,22 +469,27 @@ Rectangle {
 
                 ControlsButtonCallBar {
                     id: micButton
+                    onClicked: Call.toggleMic()
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {
                         MicIcon {
                             isDarkMode: videoCallScreen.isDarkMode
-                            currentState: MicIcon.State_1.State_1_Muted
+                            currentState: Call.micEnabled ? MicIcon.State_1.State_1_Active : MicIcon.State_1.State_1_Muted
                         }
                     }
                 }
 
                 ControlsButtonCallBar {
                     id: cameraButton
+                    onClicked: Call.toggleCamera()
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {
-                        VideoIcon { isDarkMode: videoCallScreen.isDarkMode }
+                        VideoIcon {
+                            isDarkMode: videoCallScreen.isDarkMode
+                            _currentState: Call.cameraEnabled ? VideoIcon.State_1.State_1_Active : VideoIcon.State_1.State_1_Muted
+                        }
                     }
                 }
 

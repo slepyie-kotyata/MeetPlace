@@ -1,4 +1,6 @@
 import QtQuick
+import QtMultimedia
+import MeetPlace.Core
 import "../../components"
 import "../../theme/DesignTokens" as Tokens
 
@@ -6,10 +8,25 @@ Rectangle {
     id: settingsCamera
 
     property bool isDarkMode: false
+    property string mediaError: ""
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal tabSelected(string tab)
     signal backRequested()
+
+    Component.onCompleted: {
+        LocalCameraManager.videoSink = previewOutput.videoSink
+        LocalCameraManager.start(LocalCameraManager.selectedCameraId)
+    }
+    Component.onDestruction: {
+        LocalCameraManager.stop()
+        if (LocalCameraManager.videoSink === previewOutput.videoSink)
+            LocalCameraManager.videoSink = null
+    }
+    Connections {
+        target: LocalCameraManager
+        function onMediaErrorOccurred(code, message) { settingsCamera.mediaError = message }
+    }
 
     height: 700
     width: 900
@@ -59,7 +76,14 @@ Rectangle {
         anchors.topMargin: 186
 
         clip: true
-        currentProperty_1: CameraPreview.Property_1.Property_1_Default
+        isDarkMode: settingsCamera.isDarkMode
+        errorMessage: settingsCamera.mediaError
+
+        VideoOutput {
+            id: previewOutput
+            anchors.fill: parent
+            visible: LocalCameraManager.active && !cameraPreview.errorMessage
+        }
     }
 
     Select_Field {
@@ -90,7 +114,16 @@ Rectangle {
         selectBorderColor: settingsCamera.currentTokens.colors.subtextColor
         selectColor: settingsCamera.currentTokens.colors.backgroundColor
         selectWidth: 265
-        value: qsTr("Выберите камеру")
+        items: LocalCameraManager.cameras
+        itemsEnabled: true
+        value: {
+            const device = items.find(d => d.id === LocalCameraManager.selectedCameraId)
+            return device ? device.name : qsTr("Камеры не найдены")
+        }
+        onSelected: function(index) {
+            settingsCamera.mediaError = ""
+            LocalCameraManager.start(items[index].id)
+        }
         valueColor: settingsCamera.currentTokens.colors.textColor
         valueWidth: 214
     }

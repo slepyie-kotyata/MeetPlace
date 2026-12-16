@@ -1,0 +1,20 @@
+diff --git a/src/impl/icetransport.cpp b/src/impl/icetransport.cpp
+--- a/src/impl/icetransport.cpp
++++ b/src/impl/icetransport.cpp
+@@ -85,6 +85,7 @@
+ 	juice_set_log_level(level);
+ 
+ 	juice_config_t jconfig = {};
++	jconfig.relay_only = config.iceTransportPolicy == TransportPolicy::Relay;
+ 	jconfig.cb_state_changed = IceTransport::StateChangeCallback;
+ 	jconfig.cb_candidate = IceTransport::CandidateCallback;
+ 	jconfig.cb_gathering_done = IceTransport::GatheringDoneCallback;
+@@ -104,7 +105,7 @@
+ 
+ 	// Pick a STUN server
+ 	for (auto &server : servers) {
+-		if (!server.hostname.empty() && server.type == IceServer::Type::Stun) {
++		if (!jconfig.relay_only && !server.hostname.empty() && server.type == IceServer::Type::Stun) {
+ 			if (server.port == 0)
+ 				server.port = 3478; // STUN UDP port
+ 			PLOG_INFO << "Using STUN server \"" << server.hostname << ":" << server.port << "\"";

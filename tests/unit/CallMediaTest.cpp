@@ -1,0 +1,207 @@
+#include "media/CallMedia.h"
+#include "call/CallController.h"
+#include "media/AudioManager.h"
+#include "media/LocalCameraManager.h"
+
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTest>
+#include <QUrlQuery>
+#include <QWebSocketServer>
+#include <juice/juice.h>
+#include <utility>
+
+namespace {
+class SignalingFixture : public QWebSocketServer {
+  public:
+    SignalingFixture() : QWebSocketServer(QStringLiteral("media test"), NonSecureMode) {
+        connect(this, &QWebSocketServer::newConnection, this, [this] {
+            auto *socket = nextPendingConnection();
+            socket->setParent(this);
+            const auto id = QUrlQuery(socket->requestUrl()).queryItemValue("peer_id");
+            QJsonArray existing;
+            for (auto it = peers.cbegin(); it != peers.cend(); ++it) {
+                existing.append(QJsonObject{{"peer_id", it.key()}, {"name", it.key()}});
+                send(it.value(), {{"type", "peer-joined"}, {"peer_id", id}, {"name", id}});
+            }
+            peers.insert(id, socket);
+            send(socket, {{"type", "joined"}, {"peer_id", id}, {"peers", existing}});
+            connect(socket, &QWebSocket::disconnected, this, [this, id, socket] {
+                peers.remove(id);
+                for (auto *peer : std::as_const(peers))
+                    send(peer, {{"type", "peer-left"}, {"peer_id", id}});
+                socket->deleteLater();
+            });
+            connect(socket, &QWebSocket::textMessageReceived, this, [this, id](const QString &text) {
+                auto message = QJsonDocument::fromJson(text.toUtf8()).object();
+                if (message.value("type") == QStringLiteral("state-changed")) {
+                    // Match deployed signaling, which forwards this message unchanged.
+                    for (auto it = peers.cbegin(); it != peers.cend(); ++it)
+                        if (it.key() != id)
+                            send(it.value(), message);
+                    return;
+                }
+                if (auto *target = peers.value(message.value("target_id").toString())) {
+                    message["peer_id"] = id;
+                    send(target, message);
+                }
+            });
+        });
+    }
+
+  private:
+    static void send(QWebSocket *socket, const QJsonObject &message) {
+        socket->sendTextMessage(QString::fromUtf8(QJsonDocument(message).toJson(QJsonDocument::Compact)));
+    }
+    QHash<QString, QWebSocket *> peers;
+};
+} // namespace
+
+class CallMediaTest : public QObject {
+    Q_OBJECT
+  private slots:
+    void callsAndRejoin_data() {
+        QTest::addColumn<bool>("relayOnly");
+        QTest::newRow("direct") << false;
+        // Keep the loopback TURN fixture independent of deployed signaling.
+        if (qEnvironmentVariableIsEmpty("MEETPLACE_TEST_SIGNALING_URL"))
+            QTest::newRow("relay-only") << true;
+    }
+
+    void callsAndRejoin() {
+        QFETCH(bool, relayOnly);
+        SignalingFixture fixture;
+        std::unique_ptr<juice_server_t, decltype(&juice_server_destroy)> turn(nullptr, juice_server_destroy);
+        auto url = QUrl(qEnvironmentVariable("MEETPLACE_TEST_SIGNALING_URL"));
+        if (url.isEmpty()) {
+            QVERIFY(fixture.listen(QHostAddress::LocalHost));
+            url = QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
+        }
+        AudioManager audioA, audioB;
+        LocalCameraManager cameraA, cameraB;
+        CallController a(url), b(url);
+        CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB);
+        for (auto *call : {&a, &b}) {
+            connect(call, &CallController::errorOccurred, this,
+                    [](const QString &code, const QString &message) { qWarning() << code << message; });
+        }
+        rtc::Configuration ice;
+        if (relayOnly) {
+            juice_server_credentials_t credentials{"loopback", "fixture-only", 8};
+            juice_server_config_t config{};
+            config.bind_address = "127.0.0.1";
+            config.external_address = "127.0.0.1";
+            config.credentials = &credentials;
+            config.credentials_count = 1;
+            config.max_allocations = 8;
+            config.realm = "MeetPlace test";
+            turn.reset(juice_server_create(&config));
+            QVERIFY(turn);
+            const auto port = juice_server_get_port(turn.get());
+            QVERIFY(port != 0);
+            ice.iceServers.emplace_back("127.0.0.1", port, credentials.username, credentials.password);
+            ice.iceTransportPolicy = rtc::TransportPolicy::Relay;
+        }
+        QVERIFY(a.getPeerManager()->setConfiguration(ice));
+        QVERIFY(b.getPeerManager()->setConfiguration(ice));
+        QSignalSpy audioAtA(&mediaA, &CallMedia::audioFrameDecoded);
+        QSignalSpy audioAtB(&mediaB, &CallMedia::audioFrameDecoded);
+        QAudioFormat format;
+        format.setSampleRate(48000);
+        format.setChannelCount(1);
+        format.setSampleFormat(QAudioFormat::Int16);
+        const QByteArray pcm(1922, '\0');
+        QImage image(160, 120, QImage::Format_RGBA8888);
+        image.fill(Qt::cyan);
+        const QVideoFrame frame(image);
+        const auto room = a.newRoomId();
+        a.joinCall(room, "user1");
+        QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
+        a.micToggleConfirmed(true);
+        a.cameraToggleConfirmed(true);
+        const auto remoteState = [](const CallController &call, PeerModel::PeerRoles role) {
+            const auto *model = call.participants();
+            return model->data(model->index(0, 0), role).toBool();
+        };
+        for (int round = 0; round < 2; ++round) {
+            audioAtA.clear();
+            audioAtB.clear();
+            b.joinCall(room, "user2");
+            QTRY_VERIFY_WITH_TIMEOUT(
+                a.getState() == CallController::Connected || a.getState() == CallController::Disconnected, 15000);
+            QCOMPARE(a.getState(), CallController::Connected);
+            QTRY_COMPARE_WITH_TIMEOUT(b.getState(), CallController::Connected, 15000);
+            if (relayOnly) {
+                for (const auto &[call, id] : {std::pair{&a, "user2"}, std::pair{&b, "user1"}}) {
+                    rtc::Candidate local, remote;
+                    const auto peer = call->getPeerManager()->createPeer(QString::fromLatin1(id));
+                    QVERIFY(peer && peer->getSelectedCandidatePair(&local, &remote));
+                    QCOMPARE(local.type(), rtc::Candidate::Type::Relayed);
+                    QCOMPARE(remote.type(), rtc::Candidate::Type::Relayed);
+                }
+            }
+            QTRY_VERIFY(remoteState(b, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(b, PeerModel::CameraRole));
+            QVERIFY(!remoteState(a, PeerModel::MicRole));
+            QVERIFY(!remoteState(a, PeerModel::CameraRole));
+            b.micToggleConfirmed(true);
+            b.cameraToggleConfirmed(true);
+            QTRY_VERIFY(remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(a, PeerModel::CameraRole));
+            for (int i = 0; i < 100; ++i) {
+                emit audioA.pcmAvailable(pcm, format);
+                emit audioB.pcmAvailable(pcm, format);
+                emit cameraA.videoFrameAvailable(frame);
+                emit cameraB.videoFrameAvailable(frame);
+                QTest::qWait(35);
+                if (audioAtA.size() >= 5 && audioAtB.size() >= 5 && mediaA.remoteVideo()->videoFrame().isValid() &&
+                    mediaB.remoteVideo()->videoFrame().isValid())
+                    break;
+            }
+            for (const auto *received : {&audioAtA, &audioAtB}) {
+                QVERIFY2(received->size() >= 5,
+                         qPrintable(QStringLiteral("Decoded audio A=%1 B=%2; decoded video A=%3 B=%4")
+                                        .arg(audioAtA.size())
+                                        .arg(audioAtB.size())
+                                        .arg(mediaA.remoteVideo()->videoFrame().isValid())
+                                        .arg(mediaB.remoteVideo()->videoFrame().isValid())));
+                QCOMPARE(quint32(received->at(1).at(1).toUInt() - received->at(0).at(1).toUInt()), 960u);
+            }
+            QCOMPARE(mediaA.remoteVideo()->videoFrame().size(), image.size());
+            QCOMPARE(mediaB.remoteVideo()->videoFrame().size(), image.size());
+            QVERIFY(mediaA.localVideoAvailable());
+            QVERIFY(mediaB.localVideoAvailable());
+            QVERIFY(mediaA.remoteVideoAvailable());
+            QVERIFY(mediaB.remoteVideoAvailable());
+            b.micToggleConfirmed(false);
+            b.cameraToggleConfirmed(false);
+            QTRY_VERIFY(!remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(!remoteState(a, PeerModel::CameraRole));
+            QTRY_VERIFY(!mediaA.remoteVideoAvailable());
+            QVERIFY(mediaB.remoteVideoAvailable());
+
+            b.micToggleConfirmed(true);
+            b.cameraToggleConfirmed(true);
+            QTRY_VERIFY(remoteState(a, PeerModel::MicRole));
+            QTRY_VERIFY(remoteState(a, PeerModel::CameraRole));
+            QVERIFY(!mediaA.remoteVideoAvailable());
+            for (int attempt = 0; attempt < 30 && !mediaA.remoteVideoAvailable(); ++attempt) {
+                emit cameraB.videoFrameAvailable(frame);
+                QTest::qWait(35);
+            }
+            QVERIFY(mediaA.remoteVideoAvailable());
+            b.leaveCall();
+            QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
+            QVERIFY(!mediaA.remoteVideoAvailable());
+            QVERIFY(!mediaB.remoteVideoAvailable());
+            QVERIFY(!mediaB.localVideoAvailable());
+        }
+        a.leaveCall();
+    }
+};
+
+QTEST_GUILESS_MAIN(CallMediaTest)
+#include "CallMediaTest.moc"

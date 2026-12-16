@@ -9,6 +9,7 @@ Rectangle {
     property bool isDarkMode: false
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     property int currentProperty_1: MicrophoneTestButton.Property_1.Property_1_Default
+    property real inputLevel: 0
 
     signal clicked()
 
@@ -38,6 +39,15 @@ Rectangle {
                 : qsTr("Проверить микрофон")
             textFormat: Text.PlainText
             elide: Text.ElideRight
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            height: 3
+            width: parent.width * Math.min(1, Math.max(0, microphoneTestButton.inputLevel))
+            color: microphoneTestButton.currentTokens.colors.textColor
+            visible: microphoneTestButton.currentProperty_1 === MicrophoneTestButton.Property_1.Property_1_Active
         }
 
         MouseArea {
