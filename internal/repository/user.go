@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"fmt"
 	"meet_place/internal/database"
 	"meet_place/internal/models"
 	"meet_place/internal/utils"
@@ -26,7 +25,7 @@ func (ur *UserRepository) Create(ctx context.Context, email string, password str
 	username := strings.Split(email, "@")
 	password, err := utils.HashPassword(password)
 	if err != nil {
-		return models.User{}, fmt.Errorf("failed to create user record: %s", err.Error())
+		return models.User{}, err
 	}
 	user := models.User{
 		Id: uuid.New().String(),
@@ -36,7 +35,7 @@ func (ur *UserRepository) Create(ctx context.Context, email string, password str
 	}
 	
 	if err = gorm.G[models.User](ur.db.DBConn).Create(ctx, &user); err != nil {
-		return models.User{}, fmt.Errorf("failed to create user record: %s", err.Error())
+		return models.User{}, err
 	}
 	return user, nil
 }

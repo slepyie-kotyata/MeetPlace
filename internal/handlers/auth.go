@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"meet_place/internal/models"
 	"meet_place/internal/utils"
 	"net/http"
 	"time"
@@ -14,21 +16,58 @@ import (
 
 //TODO `POST /api/auth/register`;
 //TODO `POST /api/auth/login`;
-//TODO `POST /api/auth/logout`;
 //TODO `GET /api/auth/me`.
+//TODO `POST /api/auth/logout`;
 
-type AuthRequest struct {
+type authRequest struct {
     Email    	string `json:"email" validate:"required,email"`
     Password 	string `json:"password" validate:"required,min=6,max=25,password"`
 }
 
-// POST /api/auth/register
-func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
-	var authReq AuthRequest
-	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
-		http.Error(w, "invalid JSON payload", http.StatusBadRequest)
+type userResponse struct {
+	Id			string	`json:"id"`
+	Email		string	`json:"email"`
+	Username	string	`json:"username"`
+}
+type authResponse struct {
+	Token	string			`json:"token"`
+	User	userResponse	`json:"user"`
+}
+
+func readAuthRequest(w http.ResponseWriter, r *http.Request) (authRequest, bool) {
+    var req authRequest
+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+        http.Error(w, "invalid JSON payload", http.StatusBadRequest)
+        return authRequest{}, false
+    }
+    return req, true
+}
+
+func (hs *HandlerService) createSessionAndRespond(ctx context.Context, w http.ResponseWriter, user models.User) {
+	token, err := hs.sessionRepo.Create(ctx, user.Id)
+	if err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to create record: %s", err.Error())
 		return
 	}
+	// TODO: выдача токена
+	hs.writeResponse(w, authResponse{
+		Token: token,
+		User: userResponse{
+			Id: user.Id,
+			Email: user.Email,
+			Username: user.UserName,
+		},
+	})
+}
+
+// POST /api/auth/register
+func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
+	authReq, ok := readAuthRequest(w, r)
+	if !ok {
+		return
+	}
+	
 	if err := utils.Validate.Struct(authReq); err != nil {
 		http.Error(w, fmt.Sprintf("invalid form: %s", err.Error()), http.StatusBadRequest)
 		return
@@ -36,35 +75,25 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
-	// TODO: проверка на существование
-	if _, err := hs.userRepo.GetUser(ctx, authReq.Email); err != nil {
-		http.Error(w, "user already exists", http.StatusConflict)
-		return
-	}
 	// TODO: создание
 	user, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
-	}
-	// TODO: генерация токена
-	token, err := hs.sessionRepo.Create(ctx, user.Id)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
-	}
-	// TODO: выдача токена
-	hs.writeResponse(w, map[string]any{
-		"token": token,
-		"user": user,
-	})
-}
-
-func (hs *HandlerService) Authenticate(w http.ResponseWriter, r *http.Request) {
-	var authReq AuthRequest
-	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
-		http.Error(w, "invalid JSON payload", http.StatusBadRequest)
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			http.Error(w, "user alread exists", http.StatusConflict)
+			return
+		}
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to create record: %s", err.Error())
 		return
 	}
+	hs.createSessionAndRespond(ctx, w, user)
+}
 
+func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
+	authReq, ok := readAuthRequest(w, r)
+	if !ok {
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
 
@@ -74,25 +103,22 @@ func (hs *HandlerService) Authenticate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			http.Error(w, invalidCredMsg, http.StatusUnauthorized)
+			return
 		}
-		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to fetch record: %s", err.Error())
+		return
 	}
 	// TODO: сравнение пароля
 	isEqual, err := utils.ComparePasswordHash(authReq.Password, user.Password)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to compare: %s", err.Error())
+		return
 	}
 	if !isEqual {
 		http.Error(w, invalidCredMsg, http.StatusUnauthorized)
+		return
 	}
-	// TODO: генерация токена
-	token, err := hs.sessionRepo.Create(ctx, user.Id)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
-	}
-	// TODO: выдача токена
-	hs.writeResponse(w, map[string]any{
-		"token": token,
-		"user": user,
-	})
+	hs.createSessionAndRespond(ctx, w, user)
 }

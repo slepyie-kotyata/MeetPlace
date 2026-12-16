@@ -38,12 +38,14 @@ type Database struct {
 }
 
 func NewDatabase() (*Database, error) {
-	db, err := gorm.Open(sqlite.Open("data/users.db"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open("data/users.db"), &gorm.Config{
+		TranslateError: true,
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if err := db.AutoMigrate(&models.User{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Session{}); err != nil {
 		return nil, err
 	}
 

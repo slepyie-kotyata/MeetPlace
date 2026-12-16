@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"bytes"
 	"fmt"
 
 	"github.com/alexedwards/argon2id"
@@ -16,9 +15,5 @@ func HashPassword(password string) (string, error) {
 }
 
 func ComparePasswordHash(password string, hash string) (bool, error) {
-	currentHash, err := HashPassword(password)
-	if err != nil {
-		return false, fmt.Errorf("failed to compare passwords: %w", err)
-	}
-	return bytes.Equal([]byte(hash), []byte(currentHash)), nil
+	return argon2id.ComparePasswordAndHash(password, hash)
 }

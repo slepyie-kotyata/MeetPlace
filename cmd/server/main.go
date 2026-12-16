@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 	"meet_place/internal/database"
+	"meet_place/internal/handlers"
+	"meet_place/internal/repository"
+	"meet_place/internal/routes"
 	"meet_place/internal/ws"
 	"net/http"
 )
@@ -12,13 +15,18 @@ func main() {
 	if err != nil {
 		log.Fatalf("Couldn't open database: %s", err.Error())
 	}
-	wsService := ws.NewWsService(db)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
 	
-	router := http.NewServeMux()
-	router.HandleFunc("GET /ws", wsService.WsHandler)
+	wsService := ws.NewWsService(db)
+	handlerService := handlers.NewHandlerService(userRepo, sessionRepo)
+	
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ws", wsService.WsHandler)
+	routes.RegisterAuthRoutes(mux, handlerService)
 	
 	log.Println("server started")
-	err = http.ListenAndServe(":8000", router)
+	err = http.ListenAndServe(":8000", mux)
     if err != nil {
         log.Fatal(err)
     }
