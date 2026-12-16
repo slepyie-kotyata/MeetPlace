@@ -9,14 +9,15 @@ import (
 	"meet_place/internal/models"
 	"meet_place/internal/utils"
 	"net/http"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 )
 
-//TODO `POST /api/auth/register`;
-//TODO `POST /api/auth/login`;
-//TODO `GET /api/auth/me`.
+//TODO `POST /api/auth/register`; ✅
+//TODO `POST /api/auth/login`; ✅
+//TODO `GET /api/auth/me`. ✅
 //TODO `POST /api/auth/logout`;
 
 type authRequest struct {
@@ -76,7 +77,7 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
 	// TODO: создание
-	user, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
+	_, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
 	if err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			http.Error(w, "user alread exists", http.StatusConflict)
@@ -86,7 +87,7 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 		log.Printf("failed to create record: %s", err.Error())
 		return
 	}
-	hs.createSessionAndRespond(ctx, w, user)
+	w.WriteHeader(http.StatusOK)
 }
 
 func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
@@ -121,4 +122,32 @@ func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hs.createSessionAndRespond(ctx, w, user)
+}
+
+func (hs *HandlerService) InfoAboutMe(w http.ResponseWriter, r *http.Request) {
+	// TODO: получить токен из строки заголовка
+	authHeader := strings.Split(r.Header.Get("Authorization"), " ")
+	if len(authHeader) == 1 {
+		http.Error(w, "invalid credentials", http.StatusUnauthorized)
+		return
+	}
+	// TODO: сравнить хэши токенов & получить пользователя
+	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
+	defer cancel()
+	user, err := hs.sessionRepo.FindUserByToken(ctx, authHeader[1])
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			http.Error(w, "invalid credentials", http.StatusUnauthorized)
+			return
+		}
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to fetch record: %s", err.Error())
+		return
+	}
+	// TODO: выдать информацию о пользователе
+	hs.writeResponse(w, userResponse{
+		Id: user.Id,
+		Email: user.Email,
+		Username: user.UserName,
+	})
 }

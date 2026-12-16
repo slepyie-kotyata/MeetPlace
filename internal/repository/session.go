@@ -36,3 +36,21 @@ func (sr *SessionRepository) Create(ctx context.Context, id string) (string, err
 	}
 	return token, nil
 }
+
+func (sr *SessionRepository) FindUserByToken(ctx context.Context, token string) (models.User, error) {
+	users, err := gorm.G[models.User](sr.db.DBConn).Raw(`SELECT u.id, u.email, u.username
+        FROM sessions AS s
+        JOIN users AS u ON u.id = s.user_id
+        WHERE s.token = ? AND s.expires_at > ?`,
+        utils.HashSessionToken(token),
+        time.Now().UTC(),
+    ).Find(ctx)
+
+	if err != nil {
+		return models.User{}, err
+	}
+	if len(users) == 0 {
+		return models.User{}, gorm.ErrRecordNotFound
+	}
+	return users[0], nil
+}
