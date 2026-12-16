@@ -8,13 +8,15 @@ import (
 //TODO если позволит логика перенести часть ws хэндлера в этот пакет
 
 type HandlerService struct {
-	userRepo *repository.UserRepository
+	userRepo 	*repository.UserRepository
+	sessionRepo *repository.SessionRepository
 	// hub *ws.Hub
 }
 
-func NewHandlerService(userRepo *repository.UserRepository) *HandlerService {
+func NewHandlerService(userRepo *repository.UserRepository, sessionRepo *repository.SessionRepository) *HandlerService {
 	return &HandlerService{
 		userRepo: userRepo,
+		sessionRepo: sessionRepo,
 		// hub: hub, 
 	}
 }

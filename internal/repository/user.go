@@ -22,13 +22,12 @@ func NewUserRepository(dataBase *database.Database) *UserRepository {
 	}
 }
 
-func (ur *UserRepository) Create(ctx context.Context, email string, password string) (string, error) {
+func (ur *UserRepository) Create(ctx context.Context, email string, password string) (models.User, error) {
 	username := strings.Split(email, "@")
 	password, err := utils.HashPassword(password)
 	if err != nil {
-		return "", fmt.Errorf("failed to create user record: %s", err.Error())
+		return models.User{}, fmt.Errorf("failed to create user record: %s", err.Error())
 	}
-	//TODO: email normalization
 	user := models.User{
 		Id: uuid.New().String(),
 		Email: email,
@@ -37,9 +36,9 @@ func (ur *UserRepository) Create(ctx context.Context, email string, password str
 	}
 	
 	if err = gorm.G[models.User](ur.db.DBConn).Create(ctx, &user); err != nil {
-		return "", fmt.Errorf("failed to create user record: %s", err.Error())
+		return models.User{}, fmt.Errorf("failed to create user record: %s", err.Error())
 	}
-	return user.Id, nil
+	return user, nil
 }
 
 func (ur *UserRepository) UserExists(ctx context.Context, email string) bool {

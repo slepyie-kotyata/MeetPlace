@@ -10,8 +10,7 @@ import (
 )
 
 //TODO `POST /api/auth/register`;
-//TODO `POST /api/auth/login`;	// "meet_place/internal/models"
-
+//TODO `POST /api/auth/login`;
 //TODO `POST /api/auth/logout`;
 //TODO `GET /api/auth/me`.
 
@@ -40,10 +39,19 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// TODO: создание
-	_, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
+	user, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
 	}
 	// TODO: генерация токена
+	token, err := hs.sessionRepo.Create(ctx, user.Id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+	}
 	// TODO: выдача токена
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]any{
+		"token": token,
+		"user": user,
+	})
 }
