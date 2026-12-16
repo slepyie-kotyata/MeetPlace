@@ -41,18 +41,10 @@ func (ur *UserRepository) Create(ctx context.Context, email string, password str
 	return user, nil
 }
 
-func (ur *UserRepository) UserExists(ctx context.Context, email string) bool {
-	_, err := gorm.G[models.User](ur.db.DBConn).Where("email = ?", email).First(ctx)
+func (ur *UserRepository) GetUser(ctx context.Context, email string) (models.User, error) {
+	user, err := gorm.G[models.User](ur.db.DBConn).Where("email = ?", email).First(ctx)
 	if err != nil {
-		return false
+		return models.User{}, err
 	}
-	return true
-}
-
-func (ur *UserRepository) GetUserName(ctx context.Context, userId string) (string, error) {
-	user, err := gorm.G[models.User](ur.db.DBConn).Where("id = ?", userId).First(ctx)
-	if err != nil {
-		return "", err
-	}
-	return user.UserName, nil
+	return user, nil
 }

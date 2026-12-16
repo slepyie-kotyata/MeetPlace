@@ -3,10 +3,13 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"meet_place/internal/utils"
 	"net/http"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 //TODO `POST /api/auth/register`;
@@ -34,7 +37,7 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
 	// TODO: проверка на существование
-	if hs.userRepo.UserExists(ctx, authReq.Email) {
+	if _, err := hs.userRepo.GetUser(ctx, authReq.Email); err != nil {
 		http.Error(w, "user already exists", http.StatusConflict)
 		return
 	}
@@ -49,8 +52,46 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
 	}
 	// TODO: выдача токена
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]any{
+	hs.writeResponse(w, map[string]any{
+		"token": token,
+		"user": user,
+	})
+}
+
+func (hs *HandlerService) Authenticate(w http.ResponseWriter, r *http.Request) {
+	var authReq AuthRequest
+	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
+		http.Error(w, "invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
+	defer cancel()
+
+	//TODO: поиск пользователя
+	invalidCredMsg := "invalid credentials"
+	user, err := hs.userRepo.GetUser(ctx, authReq.Email)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			http.Error(w, invalidCredMsg, http.StatusUnauthorized)
+		}
+		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+	}
+	// TODO: сравнение пароля
+	isEqual, err := utils.ComparePasswordHash(authReq.Password, user.Password)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+	}
+	if !isEqual {
+		http.Error(w, invalidCredMsg, http.StatusUnauthorized)
+	}
+	// TODO: генерация токена
+	token, err := hs.sessionRepo.Create(ctx, user.Id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("couldn't perform a request: %s", err.Error()), http.StatusInternalServerError)
+	}
+	// TODO: выдача токена
+	hs.writeResponse(w, map[string]any{
 		"token": token,
 		"user": user,
 	})

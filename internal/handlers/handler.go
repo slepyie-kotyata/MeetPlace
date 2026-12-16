@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"meet_place/internal/repository"
+	"net/http"
 	// "meet_place/internal/ws"
 )
 
@@ -19,4 +21,10 @@ func NewHandlerService(userRepo *repository.UserRepository, sessionRepo *reposit
 		sessionRepo: sessionRepo,
 		// hub: hub, 
 	}
+}
+
+func (hs *HandlerService) writeResponse(w http.ResponseWriter, message any){
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(message)
 }
