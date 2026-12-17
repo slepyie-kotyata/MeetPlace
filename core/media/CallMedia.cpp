@@ -12,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QPainter>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QThreadPool>
 #include <QTimer>
@@ -83,6 +84,7 @@ struct RemoteMedia {
     std::unique_ptr<OpusTrackSender> audioSender;
     IncomingAudioSession audioSession;
     std::shared_ptr<VideoReceiver> receiver;
+    QVideoFrame displayedFrame;
     quint32 videoBase = QRandomGenerator::global()->generate();
 
     ~RemoteMedia() {
@@ -107,6 +109,7 @@ struct CallMedia::Impl {
     QThreadPool worker;
     std::shared_ptr<VideoEncoder> encoder;
     std::unordered_map<QString, std::unique_ptr<RemoteMedia>> peers;
+    QHash<QString, QPointer<QVideoSink>> remoteOutputs;
     qint64 lastCapture = -1000;
     qint64 lastKeyframe = -1000;
     quint64 captureGeneration = 0;
@@ -288,8 +291,15 @@ struct CallMedia::Impl {
                 std::lock_guard guard(peer->receiver->mutex);
                 frame = std::exchange(peer->receiver->latest, {});
             }
-            if (frame.isValid())
+            if (frame.isValid()) {
+                const bool wasAvailable = peer->displayedFrame.isValid();
+                peer->displayedFrame = frame;
+                if (auto output = remoteOutputs.value(id))
+                    output->setVideoFrame(frame);
+                if (!wasAvailable)
+                    emit owner.remotePeerVideoAvailableChanged(id, true);
                 remote.setVideoFrame(frame);
+            }
         }
         if (encoder->failed.exchange(false))
             report(QStringLiteral("Не удалось закодировать видеокадр"));
@@ -332,7 +342,11 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
         return state.inRoom && state.prepare(id, connection, offerer);
     });
     connect(manager, &PeerManager::peerClosing, this, [&state](const QString &id) {
+        if (auto output = state.remoteOutputs.value(id))
+            output->setVideoFrame({});
+        state.remoteOutputs.remove(id);
         state.peers.erase(id);
+        emit state.owner.remotePeerVideoAvailableChanged(id, false);
         state.remote.setVideoFrame({});
     });
     connect(&controller, &CallController::peerCameraChanged, this, [&state](const QString &id, bool enabled) {
@@ -346,8 +360,14 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
                 receiver.latest = {};
             }
         }
-        if (!enabled)
+        if (!enabled) {
+            if (peer != state.peers.end())
+                peer->second->displayedFrame = {};
+            if (auto output = state.remoteOutputs.value(id))
+                output->setVideoFrame({});
+            emit state.owner.remotePeerVideoAvailableChanged(id, false);
             state.remote.setVideoFrame({});
+        }
     });
     connect(&controller, &CallController::roomJoinedChanged, this,
             [&state](bool joined) { state.updateState(joined); });
@@ -420,4 +440,22 @@ void CallMedia::attachVideoOutput(bool local, QVideoSink *output) {
         connection = connect(source, &QVideoSink::videoFrameChanged, output, &QVideoSink::setVideoFrame);
         output->setVideoFrame(source->videoFrame());
     }
+}
+
+void CallMedia::attachRemoteVideoOutput(const QString &peerId, QVideoSink *output) {
+    if (peerId.isEmpty() || !output)
+        return;
+    impl->remoteOutputs.insert(peerId, output);
+    const auto peer = impl->peers.find(peerId);
+    output->setVideoFrame(peer == impl->peers.end() ? QVideoFrame{} : peer->second->displayedFrame);
+}
+
+void CallMedia::detachRemoteVideoOutput(const QString &peerId, QVideoSink *output) {
+    if (impl->remoteOutputs.value(peerId) == output)
+        impl->remoteOutputs.remove(peerId);
+}
+
+bool CallMedia::remoteVideoAvailableForPeer(const QString &peerId) const {
+    const auto peer = impl->peers.find(peerId);
+    return peer != impl->peers.end() && peer->second->displayedFrame.isValid();
 }

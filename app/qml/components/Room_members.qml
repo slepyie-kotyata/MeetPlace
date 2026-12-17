@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import MeetPlace.Core 1.0
 import "../theme/DesignTokens" as Tokens
 
 Rectangle {
@@ -17,31 +18,6 @@ Rectangle {
     clip: true
 
     color: roomMembers.currentTokens.colors.panelColor
-
-    ListModel {
-        id: membersModel
-
-        ListElement {
-            nickname: "Nicname"
-            micActive: true
-            camActive: true
-        }
-        ListElement {
-            nickname: "Nicname"
-            micActive: true
-            camActive: true
-        }
-        ListElement {
-            nickname: "Nicname"
-            micActive: true
-            camActive: true
-        }
-        ListElement {
-            nickname: "Nicname"
-            micActive: true
-            camActive: true
-        }
-    }
 
     Item {
         id: headerBar
@@ -122,16 +98,34 @@ Rectangle {
 
         spacing: 12
         clip: true
-        model: membersModel
+        model: Call.participants
+        header: Component {
+            Loader {
+                width: membersList.width
+                sourceComponent: memberComponent
+                onLoaded: {
+                    item.nickname = Qt.binding(function() { return qsTr("Вы") })
+                    item.micActive = Qt.binding(function() { return Call.micEnabled })
+                    item.camActive = Qt.binding(function() { return Call.cameraEnabled })
+                }
+            }
+        }
+        delegate: memberComponent
+    }
 
-        delegate: Rectangle {
+    Component {
+        id: memberComponent
+        Rectangle {
+            property string nickname: typeof model !== "undefined" ? (model.name || qsTr("Собеседник")) : ""
+            property bool micActive: typeof model !== "undefined" ? model.isMicOn : false
+            property bool camActive: typeof model !== "undefined" ? model.isCameraOn : false
             width: membersList.width
             height: 52
             radius: 12
             color: roomMembers.currentTokens.colors.primaryColor
 
             readonly property string initialLetter: {
-                const trimmed = (model.nickname || "").trim()
+                const trimmed = nickname.trim()
                 return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : "?"
             }
 
@@ -174,7 +168,7 @@ Rectangle {
                 font.weight: Font.Normal
                 lineHeight: 21
                 lineHeightMode: Text.FixedHeight
-                text: qsTr(model.nickname)
+                text: nickname
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
             }
@@ -200,7 +194,7 @@ Rectangle {
 
                                         ShapePath {
                                             fillColor: "transparent"
-                                            strokeColor: model.micActive
+                                            strokeColor: micActive
                                                 ? roomMembers.currentTokens.colors.textColor
                                                 : roomMembers.currentTokens.colors.subtextColor
                                             strokeWidth: 1.67
@@ -214,10 +208,10 @@ Rectangle {
 
                                         ShapePath {
                                             fillColor: "transparent"
-                                            strokeColor: !model.micActive
+                                            strokeColor: !micActive
                                                 ? roomMembers.currentTokens.colors.subtextColor
                                                 : "transparent"
-                                            strokeWidth: !model.micActive ? 1.67 : 0
+                                            strokeWidth: !micActive ? 1.67 : 0
                                             capStyle: ShapePath.RoundCap
 
                                             PathSvg {
@@ -239,7 +233,7 @@ Rectangle {
 
                                         ShapePath {
                                             fillColor: "transparent"
-                                            strokeColor: model.camActive
+                                            strokeColor: camActive
                                                 ? (roomMembers.currentTokens.colors.greenColor
                                                    || roomMembers.currentTokens.colors.green
                                                    || roomMembers.currentTokens.colors.textColor)
@@ -255,10 +249,10 @@ Rectangle {
 
                                         ShapePath {
                                             fillColor: "transparent"
-                                            strokeColor: !model.camActive
+                                            strokeColor: !camActive
                                                 ? roomMembers.currentTokens.colors.subtextColor
                                                 : "transparent"
-                                            strokeWidth: !model.camActive ? 1.67 : 0
+                                            strokeWidth: !camActive ? 1.67 : 0
                                             capStyle: ShapePath.RoundCap
 
                                             PathSvg {
