@@ -36,7 +36,7 @@ Rectangle {
         clip: true
         color: "transparent"
         isDarkMode: videoIcon.isDarkMode
-        currentSize: Video_off.Size.Size_48
+        currentSize: Video_off.Size.Size_20
         icon_ShapePath0StrokeWidth: 1.67
         visible: videoIcon._currentState === VideoIcon.State_1.State_1_Muted
     }

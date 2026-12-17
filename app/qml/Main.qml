@@ -36,7 +36,7 @@ ApplicationWindow {
     Loader {
         id: screenLoader
         anchors.fill: parent
-        source: "screens/AuthAppWindow.qml"
+        source: "screens/RegAppWindow.qml"
 
         onItemChanged: {
             if (!item) return
@@ -44,6 +44,16 @@ ApplicationWindow {
             if (item.hasOwnProperty("isDarkMode")) {
                 item.isDarkMode = window.isDarkMode
             }
+
+            if (item.registrationCompleted) {
+                            item.registrationCompleted.connect(function(email, password) {
+                                screenLoader.setSource("screens/AuthAppWindow.qml", {
+                                    "demoEmail": email,
+                                    "demoPassword": password,
+                                    "isDarkMode": item.isDarkMode
+                                })
+                            })
+                        }
 
             if (item.loginRequested) {
                 item.loginRequested.connect(function() {

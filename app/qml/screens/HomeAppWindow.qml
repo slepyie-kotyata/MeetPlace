@@ -130,7 +130,9 @@ Rectangle {
 
             mainButton_LightColor: currentTokens.colors.primaryColor
             labelColor: currentTokens.colors.textColor
-            onClicked: joinDialog.open()
+            onClicked: {
+                joinDialog.visible = true
+            }
         }
         Rectangle {
             id: frame_2
@@ -147,40 +149,21 @@ Rectangle {
             color: "transparent"
         }
     }
-    // Temporary room-code prompt until the meeting flow is available in the UI.
-    Controls.Dialog {
+    Join_window {
         id: joinDialog
 
         anchors.centerIn: parent
-        width: 320
-        modal: true
-        title: qsTr("Присоединиться к встрече")
-        palette.window: currentTokens.colors.panelColor
-        palette.windowText: currentTokens.colors.textColor
-        palette.button: currentTokens.colors.panelColor
-        palette.buttonText: currentTokens.colors.textColor
-        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
 
-        onAboutToShow: roomField.clear()
-        onOpened: roomField.forceActiveFocus()
-        onAccepted: {
-            const room = roomField.text.trim()
-            if (!room)
-                return
+        isDarkMode: homeAppWindow.isDarkMode
+
+        onJoinRequested: function(room) {
             homeAppWindow.isMeetingOpen = true
             Call.joinRoom(room)
+            joinDialog.visible = false
         }
 
-        Component.onCompleted: standardButton(Controls.Dialog.Ok).enabled = Qt.binding(() => roomField.text.trim().length > 0)
-
-        contentItem: ControlsTextField {
-            id: roomField
-            isDarkMode: homeAppWindow.isDarkMode
-            controlsTextFieldPlaceholder: qsTr("ID комнаты")
-            onAccepted: {
-                if (text.trim())
-                    joinDialog.accept()
-            }
+        onCloseRequested: {
+            joinDialog.visible = false
         }
     }
 
