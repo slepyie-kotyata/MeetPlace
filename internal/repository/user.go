@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"meet_place/internal/database"
 	"meet_place/internal/models"
 	"meet_place/internal/utils"
 	"strings"
@@ -12,12 +11,12 @@ import (
 )
 
 type UserRepository struct {
-	db *database.Database
+	db *gorm.DB
 }
 
-func NewUserRepository(dataBase *database.Database) *UserRepository {
+func NewUserRepository(db *gorm.DB) *UserRepository {
 	return &UserRepository{
-		db: dataBase,
+		db: db,
 	}
 }
 
@@ -34,14 +33,14 @@ func (ur *UserRepository) Create(ctx context.Context, email string, password str
 		Password: password,
 	}
 	
-	if err = gorm.G[models.User](ur.db.DBConn).Create(ctx, &user); err != nil {
+	if err = gorm.G[models.User](ur.db).Create(ctx, &user); err != nil {
 		return models.User{}, err
 	}
 	return user, nil
 }
 
 func (ur *UserRepository) GetUser(ctx context.Context, email string) (models.User, error) {
-	user, err := gorm.G[models.User](ur.db.DBConn).Where("email = ?", email).First(ctx)
+	user, err := gorm.G[models.User](ur.db).Where("email = ?", email).First(ctx)
 	if err != nil {
 		return models.User{}, err
 	}

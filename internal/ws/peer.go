@@ -14,6 +14,8 @@ type Peer struct {
 	conn		*websocket.Conn
 	outgoing	chan Message
 	once		sync.Once
+	mu			sync.Mutex
+	closed		bool
 }
 
 func NewPeer(peerId, peerName, roomId string, conn *websocket.Conn) *Peer {
@@ -26,32 +28,69 @@ func NewPeer(peerId, peerName, roomId string, conn *websocket.Conn) *Peer {
 	}
 }
 
+// вспомогательный метод, не позволяющий писать в закрытый или переполненный канал
+// true = сообщение попало в очередь канала
+func (p *Peer) Send(message Message) bool {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return false
+	}
+
+	select {
+	case p.outgoing <- message:
+		// хорошое состояние
+		p.mu.Unlock()
+		return true
+	default:
+		// сюда скатываемся когда очередь заполнится
+		p.mu.Unlock()
+		// закрываем в отдельной горутине чтобы не мешать другим
+		go p.Close()
+		return false
+	}
+}
+
 func (p *Peer) Close() {
 	p.once.Do(func(){
-		p.Broadcast(Message{
-			Type: PeerLeft,
-			PeerID: p.id,
-		})
-		hub.Remove(p)
-		p.conn.Close()
-		close(p.outgoing)
-		log.Println("Connection closed")
+		p.mu.Lock()
+		//закрываем свой канал
+        p.closed = true
+        close(p.outgoing)
+        p.mu.Unlock()
+		
+        hub.Remove(p)
+
+        // отправляем остальным (свой канал закрыт)
+        p.Broadcast(Message{
+            Type:   PeerLeft,
+            PeerID: p.id,
+        })
+		
+        p.conn.Close()
+        log.Println("Connection closed")
 	})
 }
 
 func (p *Peer) Broadcast(message Message) {
 	hub.mu.RLock()
+	
 	peers, ok := hub.Rooms[p.roomID]
 	if !ok {
 		hub.mu.RUnlock()
 		return
 	}
-	hub.mu.RUnlock()
 	
+	recievers := make([]*Peer, 0, len(peers))
 	for id, peer := range peers {
 		if id != p.id {
-			peer.outgoing <- message
+			recievers = append(recievers, peer)
 		}
+	}
+	hub.mu.RUnlock()
+	
+	for _, peer := range recievers {
+		peer.Send(message)
 	}
 }
 
