@@ -34,27 +34,27 @@ func (hs *HandlerService) writeResponse(w http.ResponseWriter, message any){
 	json.NewEncoder(w).Encode(message)
 }
 
-func (hs *HandlerService) authorizeAndGetUser(
-	ctx context.Context, 
-	w http.ResponseWriter, 
-	r *http.Request,
-) *models.User {
+func (hs *HandlerService) getToken(r *http.Request, w http.ResponseWriter) (string, bool) {
 	// TODO: получить токен из строки заголовка
 	authHeader := strings.Split(r.Header.Get("Authorization"), " ")
 	if len(authHeader) == 1 {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
-		return nil
+		return "", false
 	}
+	return authHeader[1], true
+}
+
+func (hs *HandlerService) getUser(ctx context.Context, w http.ResponseWriter, token string) (models.User, bool) {
 	// TODO: сравнить хэши токенов & получить пользователя
-	user, err := hs.sessionRepo.FindUserByToken(ctx, authHeader[1])
+	user, err := hs.sessionRepo.FindUserByToken(ctx, token)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			http.Error(w, "invalid credentials", http.StatusUnauthorized)
-			return nil
+			return models.User{}, false
 		}
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		log.Printf("failed to fetch record: %s", err.Error())
-		return nil
+		return models.User{}, false
 	}
-	return &user
+	return user, true
 }

@@ -34,6 +34,19 @@ func (sr *SessionRepository) Create(ctx context.Context, id string) (string, err
 	return token, nil
 }
 
+func (sr *SessionRepository) Delete(ctx context.Context, token string) error {
+	rowsAffected, err := gorm.G[models.Session](sr.db).Where("token = ?", utils.HashSessionToken(token)).Delete(ctx)
+	if rowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	
+	if err != nil {
+		return err
+	}
+	
+	return nil
+}
+
 func (sr *SessionRepository) FindUserByToken(ctx context.Context, token string) (models.User, error) {
 	users, err := gorm.G[models.User](sr.db).Raw(`SELECT u.id, u.email, u.username
         FROM sessions AS s

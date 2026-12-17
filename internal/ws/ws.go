@@ -32,11 +32,11 @@ func CreateAndConnectPeer(conn *websocket.Conn, user models.User, roomId string)
 	go peer.Read()
 	go peer.Write()
 
-	peer.outgoing <- Message{
+	peer.Send(Message{
 		Type: Joined,
 		PeerID: peer.id,
 		Peers: otherPeers,
-	}
+	})
 	
 	peer.Broadcast(Message{
 		Type: PeerJoined,
