@@ -50,6 +50,7 @@ qt_add_qml_module(appMeetPlace
         qml/components/Chat_Box.qml
         qml/components/Room_members.qml
         qml/components/MicrophoneTestButton.qml
+        qml/components/Join_window.qml
         qml/theme/DesignTokens/Dark_mode.qml
         qml/theme/DesignTokens/Dark_modeColors.qml
         qml/theme/DesignTokens/Dark_modeTheme.qml
