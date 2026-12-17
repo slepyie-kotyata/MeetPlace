@@ -17,7 +17,7 @@ import (
 //TODO `POST /api/auth/register`; ✅
 //TODO `POST /api/auth/login`; ✅
 //TODO `GET /api/auth/me`. ✅
-//TODO `POST /api/auth/logout`;
+//TODO `POST /api/auth/logout`; ✅
 
 type authRequest struct {
     Email    	string `json:"email" validate:"required,email"`
@@ -124,11 +124,16 @@ func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (hs *HandlerService) InfoAboutMe(w http.ResponseWriter, r *http.Request) {
+	token, ok := hs.getToken(r, w)
+	if !ok {
+		return
+	}
+	
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
 	
-	user := hs.authorizeAndGetUser(ctx, w, r)
-	if user == nil {
+	user, ok := hs.getUser(ctx, w, token)
+	if !ok {
 		return
 	}
 	
@@ -137,4 +142,26 @@ func (hs *HandlerService) InfoAboutMe(w http.ResponseWriter, r *http.Request) {
 		Email: user.Email,
 		Username: user.UserName,
 	})
+}
+
+func (hs *HandlerService) Logout(w http.ResponseWriter, r *http.Request) {
+	token, ok := hs.getToken(r, w)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
+	defer cancel()
+
+	if err := hs.sessionRepo.Delete(ctx, token); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			http.Error(w, "invalid credentials", http.StatusUnauthorized)
+			return
+		}
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Printf("failed to delete record: %s", err.Error())
+		return
+	}
+
+	// удалять Peer по token
 }

@@ -6,17 +6,6 @@ import (
 	"sync"
 )
 
-// type Room struct {
-// 	HostID	string
-// 	Peers	map[string]*Peer
-// }
-//
-// func NewRoom() *Room {
-// 	return &Room{
-// 		Peers: make(map[string]*Peer, 4),
-// 	}
-// }
-
 type Hub struct {
 	mu    sync.RWMutex
 	Rooms map[string]map[string]*Peer
@@ -30,6 +19,8 @@ func NewHub() *Hub {
 }
 
 var hub = NewHub()
+
+// TODO: Peer должны храниться в Rooms по ключу в виде токена сессии (!!!!!!!)
 
 func (h *Hub) HandleMessages(peer *Peer, message Message) {
 	switch message.Type {

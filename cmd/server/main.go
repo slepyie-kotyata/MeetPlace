@@ -16,7 +16,7 @@ func main() {
 	}
 	userRepo := repository.NewUserRepository(db)
 	sessionRepo := repository.NewSessionRepository(db)
-	
+
 	handlerService := handlers.NewHandlerService(userRepo, sessionRepo)
 	
 	mux := http.NewServeMux()
