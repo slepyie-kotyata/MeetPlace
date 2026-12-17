@@ -34,28 +34,29 @@ var hub = NewHub()
 func (h *Hub) HandleMessages(peer *Peer, message Message) {
 	switch message.Type {
 	case Offer, Answer, Ice:
-		defer h.mu.RUnlock()
 		h.mu.RLock()
 		target, ok := h.Rooms[peer.roomID][message.TargetID]
+		h.mu.RUnlock()
+		
 		if !ok {
-			peer.outgoing <- Message{
+			peer.Send(Message{
 				Type:    Error,
 				Code:    PeerNotFound,
 				Message: fmt.Sprintf("peer %s not found", message.TargetID),
-			}
+			})
 			return
 		}
 		message.PeerID = peer.id
-		target.outgoing <- message
+		target.Send(message)
 	case StateChanged:
 		message.PeerID = peer.id
 		peer.Broadcast(message)
 	default:
-		peer.outgoing <- Message{
+		peer.Send(Message{
 			Type:    Error,
 			Code:    UnknownType,
 			Message: fmt.Sprintf("Uknown command %s", message.Type),
-		}
+		})
 	}
 }
 
@@ -68,7 +69,7 @@ func (h *Hub) Remove(peer *Peer) {
 		return
 	}
 
-	if _, exists := room[peer.id]; exists {
+	if current, exists := room[peer.id]; exists && current == peer {
 		delete(room, peer.id)
 		if len(room) == 0 {
 			delete(h.Rooms, peer.roomID)

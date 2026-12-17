@@ -9,7 +9,6 @@ import (
 	"meet_place/internal/models"
 	"meet_place/internal/utils"
 	"net/http"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -125,26 +124,14 @@ func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (hs *HandlerService) InfoAboutMe(w http.ResponseWriter, r *http.Request) {
-	// TODO: получить токен из строки заголовка
-	authHeader := strings.Split(r.Header.Get("Authorization"), " ")
-	if len(authHeader) == 1 {
-		http.Error(w, "invalid credentials", http.StatusUnauthorized)
-		return
-	}
-	// TODO: сравнить хэши токенов & получить пользователя
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
-	user, err := hs.sessionRepo.FindUserByToken(ctx, authHeader[1])
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			http.Error(w, "invalid credentials", http.StatusUnauthorized)
-			return
-		}
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		log.Printf("failed to fetch record: %s", err.Error())
+	
+	user := hs.authorizeAndGetUser(ctx, w, r)
+	if user == nil {
 		return
 	}
-	// TODO: выдать информацию о пользователе
+	
 	hs.writeResponse(w, userResponse{
 		Id: user.Id,
 		Email: user.Email,

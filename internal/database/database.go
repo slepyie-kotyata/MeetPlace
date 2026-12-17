@@ -1,14 +1,17 @@
 package database
 
 import (
-	"context"
 	"fmt"
+	"log"
 	"meet_place/internal/models"
 	"meet_place/internal/utils"
+	"os"
+	"time"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
 )
 
 func seedTestUsers(db *gorm.DB) error {
@@ -33,13 +36,20 @@ func seedTestUsers(db *gorm.DB) error {
 	}).Create(&testUsers).Error
 }
 
-type Database struct {
-	DBConn *gorm.DB
-}
-
-func NewDatabase() (*Database, error) {
+func GetDBConn() (*gorm.DB, error) {
+	logger := logger.New(
+    log.New(os.Stdout, "\r\n", log.LstdFlags),
+    logger.Config{
+        SlowThreshold:             time.Second,
+        LogLevel:                  logger.Info,
+        IgnoreRecordNotFoundError: true,
+        ParameterizedQueries:      true,
+        Colorful:                  false,
+    },
+	)
 	db, err := gorm.Open(sqlite.Open("data/users.db"), &gorm.Config{
 		TranslateError: true,
+		Logger: logger,
 	})
 	if err != nil {
 		return nil, err
@@ -53,15 +63,5 @@ func NewDatabase() (*Database, error) {
 		return nil, err
 	}
 
-	return &Database{
-		DBConn: db,
-	}, nil
-}
-
-func (d *Database) GetUserName(ctx context.Context, userId string) (string, error) {
-	user, err := gorm.G[models.User](d.DBConn).Where("id = ?", userId).First(ctx)
-	if err != nil {
-		return "", err
-	}
-	return user.UserName, nil
+	return db, nil
 }
