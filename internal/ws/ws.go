@@ -19,7 +19,7 @@ var upgrader = websocket.Upgrader{
 
 func CreateAndConnectPeer(conn *websocket.Conn, user models.User, roomId string) {
 	peer := NewPeer(PeerInfo{PeerId: user.Id, Name: user.UserName}, roomId, conn)
-	otherPeers, err := hub.Add(roomId, peer)
+	otherPeers, err := RoomHub.Add(roomId, peer)
 	if err != nil {
 		code := InternalError
 		switch {

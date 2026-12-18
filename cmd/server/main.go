@@ -22,6 +22,7 @@ func main() {
 	mux := http.NewServeMux()
 	routes.RegisterAuthRoutes(mux, handlerService)
 	routes.RegisterWsRoute(mux, handlerService)
+	routes.RegisterRoomRoute(mux, handlerService)
 	
 	log.Println("server started")
 	err = http.ListenAndServe(":8000", mux)
