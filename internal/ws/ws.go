@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"errors"
 	"log"
 	"meet_place/internal/models"
 	"net/http"
@@ -17,15 +18,22 @@ var upgrader = websocket.Upgrader{
 }
 
 func CreateAndConnectPeer(conn *websocket.Conn, user models.User, roomId string) {
-	peer := NewPeer(user.Id, user.UserName, roomId, conn)
+	peer := NewPeer(PeerInfo{PeerId: user.Id, Name: user.UserName}, roomId, conn)
 	otherPeers, err := hub.Add(roomId, peer)
 	if err != nil {
+		code := InternalError
+		switch {
+		case errors.Is(err, ErrPeerAlreadyInRoom):
+			code = PeerAlreadyInRoom
+		case errors.Is(err, ErrRoomFull):
+			code = RoomFull
+		}
 		_ = conn.WriteJSON(Message{
-			Type: Error,
-			Code: RoomFull,
+			Type:    Error,
+			Code:    code,
 			Message: err.Error(),
 		})
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 
@@ -37,12 +45,10 @@ func CreateAndConnectPeer(conn *websocket.Conn, user models.User, roomId string)
 		PeerID: peer.id,
 		Peers: otherPeers,
 	})
-	
 	peer.Broadcast(Message{
 		Type: PeerJoined,
 		PeerID: peer.id,
 		Name: peer.name,
 	})
-	
 	log.Println("client connected")	
 }

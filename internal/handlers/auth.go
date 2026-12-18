@@ -162,6 +162,4 @@ func (hs *HandlerService) Logout(w http.ResponseWriter, r *http.Request) {
 		log.Printf("failed to delete record: %s", err.Error())
 		return
 	}
-
-	// удалять Peer по token
 }

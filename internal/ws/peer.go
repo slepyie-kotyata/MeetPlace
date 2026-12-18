@@ -18,10 +18,10 @@ type Peer struct {
 	closed		bool
 }
 
-func NewPeer(peerId, peerName, roomId string, conn *websocket.Conn) *Peer {
+func NewPeer(peerInfo PeerInfo, roomId string, conn *websocket.Conn) *Peer {
 	return &Peer{
-		id: peerId,
-		name: peerName,
+		id: peerInfo.PeerId,
+		name: peerInfo.Name,
 		roomID: roomId,
 		conn: conn,
 		outgoing: make(chan Message, 16),
