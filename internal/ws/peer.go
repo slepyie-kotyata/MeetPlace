@@ -59,7 +59,7 @@ func (p *Peer) Close() {
         close(p.outgoing)
         p.mu.Unlock()
 		
-        hub.Remove(p)
+        RoomHub.Remove(p)
 
         // отправляем остальным (свой канал закрыт)
         p.Broadcast(Message{
@@ -73,11 +73,11 @@ func (p *Peer) Close() {
 }
 
 func (p *Peer) Broadcast(message Message) {
-	hub.mu.RLock()
+	RoomHub.mu.RLock()
 	
-	peers, ok := hub.Rooms[p.roomID]
+	peers, ok := RoomHub.Rooms[p.roomID]
 	if !ok {
-		hub.mu.RUnlock()
+		RoomHub.mu.RUnlock()
 		return
 	}
 	
@@ -87,7 +87,7 @@ func (p *Peer) Broadcast(message Message) {
 			recievers = append(recievers, peer)
 		}
 	}
-	hub.mu.RUnlock()
+	RoomHub.mu.RUnlock()
 	
 	for _, peer := range recievers {
 		peer.Send(message)
@@ -115,6 +115,6 @@ func (p *Peer) Read() {
 			log.Printf("Closing connection, : %s", err.Error())
 			break
 		}
-		hub.HandleMessages(p, message)
+		RoomHub.HandleMessages(p, message)
 	}
 }

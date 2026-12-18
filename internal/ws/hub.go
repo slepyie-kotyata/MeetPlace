@@ -9,6 +9,8 @@ import (
 var (
 	ErrPeerAlreadyInRoom = errors.New("peer is already in the room")
 	ErrRoomFull          = errors.New("room is full (max 4)")
+	ErrRoomAlreadyExists = errors.New("room already exists")
+	ErrRoomNotFound		 = errors.New("room not found")
 )
 
 type Hub struct {
@@ -23,7 +25,17 @@ func NewHub() *Hub {
 	}
 }
 
-var hub = NewHub()
+var RoomHub = NewHub()
+
+func (h *Hub) CreateRoom(roomId string) error {
+	defer h.mu.Unlock()
+	h.mu.Lock()
+	if _, ok := h.Rooms[roomId]; ok {
+		return ErrRoomAlreadyExists
+	}
+	h.Rooms[roomId] = make(map[string]*Peer, 4)
+	return nil
+}
 
 func (h *Hub) HandleMessages(peer *Peer, message Message) {
 	switch message.Type {
@@ -77,9 +89,7 @@ func (h *Hub) Add(roomId string, peer *Peer) ([]PeerInfo, error) {
 
 	peers, ok := h.Rooms[roomId]
 	if !ok {
-		h.Rooms[roomId] = make(map[string]*Peer, 4)
-		h.Rooms[roomId][peer.id] = peer
-		return []PeerInfo{}, nil
+		return []PeerInfo{}, ErrRoomNotFound
 	}
 	if _, exists := peers[peer.id]; exists {
 		return nil, ErrPeerAlreadyInRoom
