@@ -6,6 +6,11 @@ import (
 	"sync"
 )
 
+var (
+	ErrPeerAlreadyInRoom = errors.New("peer is already in the room")
+	ErrRoomFull          = errors.New("room is full (max 4)")
+)
+
 type Hub struct {
 	mu    sync.RWMutex
 	Rooms map[string]map[string]*Peer
@@ -19,8 +24,6 @@ func NewHub() *Hub {
 }
 
 var hub = NewHub()
-
-// TODO: Peer должны храниться в Rooms по ключу в виде токена сессии (!!!!!!!)
 
 func (h *Hub) HandleMessages(peer *Peer, message Message) {
 	switch message.Type {
@@ -77,11 +80,15 @@ func (h *Hub) Add(roomId string, peer *Peer) ([]PeerInfo, error) {
 		h.Rooms[roomId] = make(map[string]*Peer, 4)
 		h.Rooms[roomId][peer.id] = peer
 		return []PeerInfo{}, nil
-	} else if len(peers) == 4 {
-		return nil, errors.New("Room is full (max 4)")
+	}
+	if _, exists := peers[peer.id]; exists {
+		return nil, ErrPeerAlreadyInRoom
+	}
+	if len(peers) == 4 {
+		return nil, ErrRoomFull
 	}
 
-	var others []PeerInfo
+	others := make([]PeerInfo, 0, len(peers))
 	for _, peer := range peers {
 		others = append(others, PeerInfo{PeerId: peer.id, Name: peer.name})
 	}

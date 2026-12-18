@@ -2,10 +2,12 @@ package ws
 
 // error codes const
 const (
-	RoomFull       = "room-full"
-	UnknownType    = "unknown-type"
-	InvalidMessage = "invalid-message"
-	PeerNotFound   = "peer-not-found"
+	RoomFull       		= "room-full"
+	UnknownType    		= "unknown-type"
+	InvalidMessage 		= "invalid-message"
+	PeerNotFound   		= "peer-not-found"
+	PeerAlreadyInRoom 	= "peer-already-in-room"
+	InternalError		= "internal-error"
 )
 
 // types const
