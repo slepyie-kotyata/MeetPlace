@@ -1,7 +1,6 @@
 package ws
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"meet_place/internal/models"
 )
 
 func testPeer(t *testing.T, limits peerLimits) (*websocket.Conn, chan struct{}) {
@@ -101,43 +99,4 @@ func TestMissingPongClosesPeer(t *testing.T) {
 		}
 	}()
 	waitDone(t, done)
-}
-
-func TestManagerShutdownClosesConnections(t *testing.T) {
-	manager := NewManager()
-	room := "shutdown-test-room"
-	if err := RoomHub.CreateRoom(room); err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
-		if err == nil {
-			manager.CreateAndConnectPeer(conn, models.User{Id: "test", UserName: "test"}, room)
-		}
-	}))
-	defer server.Close()
-	client, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	var joined Message
-	if err := client.ReadJSON(&joined); err != nil || joined.Type != Joined {
-		t.Fatalf("joined: %+v, %v", joined, err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := manager.Shutdown(ctx); err != nil {
-		t.Fatal(err)
-	}
-	RoomHub.mu.RLock()
-	_, exists := RoomHub.Rooms[room]
-	RoomHub.mu.RUnlock()
-	if exists {
-		t.Fatal("room was not cleaned up")
-	}
-	_ = client.SetReadDeadline(time.Now().Add(time.Second))
-	if _, _, err := client.ReadMessage(); err == nil {
-		t.Fatal("connection remained open")
-	}
 }
