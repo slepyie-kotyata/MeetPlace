@@ -29,6 +29,6 @@ func (hs *HandlerService) CreateRoom(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hs.writeResponse(w, map[string]string{
-		"token": roomId,
+		"room_id": roomId,
 	})
 }

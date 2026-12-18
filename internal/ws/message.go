@@ -31,7 +31,7 @@ type Message struct {
 	Payload  *Payload   `json:"payload,omitempty"`
 	Peers    []PeerInfo `json:"peers,omitempty"`
 	Media    string     `json:"media,omitempty"`
-	Enabled  bool       `json:"enabled,omitempty"`
+	Enabled  *bool       `json:"enabled,omitempty"`
 	Code     string     `json:"code,omitempty"`
 	Message  string     `json:"message,omitempty"`
 }
