@@ -7,6 +7,7 @@ import (
 	"log"
 	"meet_place/internal/models"
 	"meet_place/internal/repository"
+	"meet_place/internal/ws"
 	"net/http"
 	"strings"
 
@@ -17,18 +18,20 @@ import (
 //TODO если позволит логика перенести часть ws хэндлера в этот пакет
 
 type HandlerService struct {
-	userRepo 	*repository.UserRepository
+	userRepo    *repository.UserRepository
 	sessionRepo *repository.SessionRepository
+	wsManager   *ws.Manager
 }
 
-func NewHandlerService(userRepo *repository.UserRepository, sessionRepo *repository.SessionRepository) *HandlerService {
+func NewHandlerService(userRepo *repository.UserRepository, sessionRepo *repository.SessionRepository, wsManager *ws.Manager) *HandlerService {
 	return &HandlerService{
-		userRepo: userRepo,
+		userRepo:    userRepo,
 		sessionRepo: sessionRepo,
+		wsManager:   wsManager,
 	}
 }
 
-func (hs *HandlerService) writeResponse(w http.ResponseWriter, message any){
+func (hs *HandlerService) writeResponse(w http.ResponseWriter, message any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(message)

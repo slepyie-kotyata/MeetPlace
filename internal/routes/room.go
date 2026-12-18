@@ -6,5 +6,5 @@ import (
 )
 
 func RegisterRoomRoute(mux *http.ServeMux, hs *handlers.HandlerService) {
-	mux.HandleFunc("POST /room", hs.WsHandler)
+	mux.HandleFunc("POST /room", hs.CreateRoom)
 }
