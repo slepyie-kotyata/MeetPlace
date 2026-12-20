@@ -11,6 +11,10 @@ on:
       ref:
         required: true
         type: string
+      format_only:
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ jobs:
 
   build:
     name: Build (${{ matrix.os }})
-    if: github.event_name == 'pull_request' || inputs.ref != ''
+    if: (github.event_name == 'pull_request' || inputs.ref != '') && inputs.format_only != true
     strategy:
       fail-fast: false
       matrix:

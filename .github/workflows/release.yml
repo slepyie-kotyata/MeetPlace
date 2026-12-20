@@ -56,15 +56,16 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   ci:
-    name: Full release CI
+    name: Release formatting
     needs: verify
     uses: ./.github/workflows/client-ci.yml
     with:
       ref: ${{ needs.verify.outputs.sha }}
+      format_only: true
 
   build:
     name: Release (${{ matrix.os }})
-    needs: [verify, ci]
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -110,15 +111,33 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libpulse-dev libasound2-dev
 
       - name: Configure
-        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 
       - name: Build
         run: cmake --build build/release --config Release --parallel 2
+
+      - name: Test
+        run: ctest --test-dir build/release -C Release --output-on-failure --no-tests=error
 
       - name: Package macOS app
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
+          # The client does not use Qt SQL or QML LocalStorage. macdeployqt
+          # otherwise copies optional drivers with unavailable external clients.
+          # Restore the Qt installation even if deployment fails.
+          sql_drivers="$QT_ROOT_DIR/plugins/sqldrivers"
+          excluded_drivers=$(mktemp -d "$RUNNER_TEMP/qt-sqldrivers.XXXXXX")
+          restore_sql_drivers() {
+            if [ -d "$excluded_drivers/sqldrivers" ]; then
+              mv "$excluded_drivers/sqldrivers" "$sql_drivers"
+            fi
+            rmdir "$excluded_drivers"
+          }
+          trap restore_sql_drivers EXIT
+          if [ -d "$sql_drivers" ]; then
+            mv "$sql_drivers" "$excluded_drivers/"
+          fi
           macdeployqt build/release/app/appMeetPlace.app -qmldir=app/qml -always-overwrite
           app=build/release/app/appMeetPlace.app
 
