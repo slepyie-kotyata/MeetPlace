@@ -13,14 +13,13 @@ Rectangle {
     signal tabSelected(string tab)
     signal backRequested()
 
+    anchors.fill: parent
+
     Component.onDestruction: AudioManager.stopMeter()
     Connections {
         target: AudioManager
         function onMediaErrorOccurred(code, message) { settingsSound.mediaError = message }
     }
-
-    height: 700
-    width: 900
 
     border.color: settingsSound.currentTokens.colors.borderColor
     border.width: 1
@@ -29,28 +28,36 @@ Rectangle {
     radius: 12
 
     LeftNav {
-        id: leftNav
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        isDarkMode: settingsSound.isDarkMode
-        currentTab: "sound"
-        onTabSelected: function(tab) {
-            settingsSound.tabSelected(tab)
+            id: leftNav
+
+            width: Math.min(255, Math.max(180, settingsSound.width * 0.32))
+
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+
+            isDarkMode: settingsSound.isDarkMode
+            currentTab: "sound"
+
+            onTabSelected: function(tab) {
+                settingsSound.tabSelected(tab)
+            }
+
+            onBackRequested: settingsSound.backRequested()
         }
-        onBackRequested: settingsSound.backRequested()
-    }
 
     ControlsSlider {
         id: outputDeviceVolumeSlider
-        value: AudioManager.outputVolume
-        onMoved: AudioManager.outputVolume = value
 
-        x: 282
-        y: 372
+        anchors.left: inputDeviceSelector.left
+        anchors.top: inputDeviceSelector.bottom
+        anchors.topMargin: 22
 
         height: 24.84
         width: 265
+
+        value: AudioManager.outputVolume
+        onMoved: AudioManager.outputVolume = value
 
         enabled: true
         grooveHeight: 8.28
@@ -72,10 +79,9 @@ Rectangle {
 
             width: 265
 
-            anchors.left: parent.left
-            anchors.leftMargin: 282
-            anchors.top: parent.top
-            anchors.topMargin: 275
+            anchors.left: microphoneTestButton.left
+            anchors.top: microphoneTestButton.bottom
+            anchors.topMargin: 12
 
             _currentState: Select_Field.State_1.State_1_Default
             chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
@@ -106,10 +112,9 @@ Rectangle {
     MicrophoneTestButton {
         id: microphoneTestButton
 
-        anchors.left: parent.left
-        anchors.leftMargin: 282
-        anchors.top: parent.top
-        anchors.topMargin: 208
+        anchors.left: microphoneVolumeSlider.left
+        anchors.top: microphoneVolumeSlider.bottom
+        anchors.topMargin: 24
 
         clip: true
         currentProperty_1: AudioManager.metering ? MicrophoneTestButton.Property_1.Property_1_Active : MicrophoneTestButton.Property_1.Property_1_Default
@@ -126,14 +131,16 @@ Rectangle {
     ControlsSlider {
         id: microphoneVolumeSlider
 
-        x: 282
-        y: 156.58
+        anchors.left: inputDeviceSelector.left
+        anchors.top: inputDeviceSelector.bottom
+        anchors.topMargin: 22
 
         height: 24.84
         width: 265
 
         value: AudioManager.inputVolume
         onMoved: AudioManager.inputVolume = value
+
         grooveHeight: 8.28
         grooveRadius: 8.28
         grooveWidth: 265
@@ -153,10 +160,10 @@ Rectangle {
 
             width: 265
 
-            anchors.left: parent.left
-            anchors.leftMargin: 282
-            anchors.top: parent.top
-            anchors.topMargin: 60
+            anchors.left: leftNav.right
+            anchors.leftMargin: 27
+            anchors.top: setHeader.bottom
+            anchors.topMargin: 16
 
             _currentState: Select_Field.State_1.State_1_Default
             chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
@@ -220,30 +227,26 @@ Rectangle {
         height: 29
         width: 56
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
+        anchors.left: leftNav.right
+        anchors.leftMargin: 22
         anchors.top: parent.top
         anchors.topMargin: 17
 
         color: "transparent"
 
         Text {
-            id: element
-
-            height: 29
-            width: 57
-
-            anchors.left: parent.left
-            anchors.top: parent.top
+            anchors.fill: parent
 
             color: settingsSound.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 24
             font.weight: Font.Normal
+
             horizontalAlignment: Text.AlignLeft
+            verticalAlignment: Text.AlignTop
+
             text: qsTr("Звук")
             textFormat: Text.PlainText
-            verticalAlignment: Text.AlignTop
         }
     }
 }
