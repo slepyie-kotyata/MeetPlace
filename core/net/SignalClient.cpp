@@ -1,9 +1,9 @@
 #include "SignalClient.h"
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QNetworkRequest>
 #include <QObject>
 #include <qlogging.h>
-#include <QNetworkRequest>
 
 SignalClient::SignalClient(QObject *parent) : QObject(parent) {
     connect(&p_webSocket, &QWebSocket::connected, this, [this]() {

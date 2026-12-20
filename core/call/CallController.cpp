@@ -1,19 +1,19 @@
-#include "auth/AuthClient.h"
 #include "CallController.h"
+#include "auth/AuthClient.h"
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QTimer>
 #include <QUrlQuery>
 #include <qlogging.h>
 #include <qnetworkaccessmanager.h>
 #include <qobject.h>
-#include <QTimer>
 #include <utility>
 
 // ОСТАВЬ НАДЕЖДУ ВСЯК СЮДА ВХОДЯЩИЙ
@@ -36,8 +36,7 @@ static const QHash<QString, MessageType> typeMap = {
 };
 
 CallController::CallController(AuthClient *authClient, QObject *parent)
-    : CallController(QUrl(WS_URL), authClient, parent) {
-}
+    : CallController(QUrl(WS_URL), authClient, parent) {}
 
 CallController::CallController(const QUrl &url, AuthClient *authClient, QObject *parent, const QUrl &roomUrl)
     : QObject(parent), signalingUrl(url), roomUrl(roomUrl), connState(Idle), micEnabled(false), cameraEnabled(false),
@@ -350,8 +349,7 @@ void CallController::updatePeerConnectionState() {
 }
 
 void CallController::createRoom() {
-    if (createRoomReply || intentionalLeave ||
-        (connState != Idle && connState != Disconnected && connState != Error))
+    if (createRoomReply || intentionalLeave || (connState != Idle && connState != Disconnected && connState != Error))
         return;
 
     QNetworkRequest request(roomUrl);

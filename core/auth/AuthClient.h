@@ -16,15 +16,8 @@ struct UserProfile {
 
 class AuthClient : public QObject {
     Q_OBJECT
-public:
-    enum State {
-        SignedOut,
-        Restoring,
-        Registering,
-        LoggingIn,
-        Authenticated,
-        LoggingOut
-    };
+  public:
+    enum State { SignedOut, Restoring, Registering, LoggingIn, Authenticated, LoggingOut };
     Q_ENUM(State)
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
@@ -49,12 +42,13 @@ public:
     Q_INVOKABLE void login(const QString &email, const QString &password);
     Q_INVOKABLE void restoreSession();
     Q_INVOKABLE void logout();
-signals:
+  signals:
     void stateChanged();
     void profileChanged();
     void errorOccurred(const QString &code, const QString &message);
     void sessionEnding();
-private:
+
+  private:
     void setState(State state);
     void setProfile(const UserProfile &profile);
     void cancelActiveRequest();

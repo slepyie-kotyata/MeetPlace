@@ -5,9 +5,9 @@
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QUrl>
-#include <QPointer>
 #include <qobject.h>
 #include <qtmetamacros.h>
 
@@ -46,11 +46,17 @@ class CallController : public QObject {
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
-    QString roomId() const { return currentRoomId; }
-    QAbstractItemModel *participants() const { return peerModel; }
+    QString roomId() const {
+        return currentRoomId;
+    }
+    QAbstractItemModel *participants() const {
+        return peerModel;
+    }
     Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
-    PeerManager *getPeerManager() const { return peerManager; }
+    PeerManager *getPeerManager() const {
+        return peerManager;
+    }
     Q_INVOKABLE void toggleMic();
     Q_INVOKABLE void toggleCamera();
     Q_INVOKABLE void leaveCall();

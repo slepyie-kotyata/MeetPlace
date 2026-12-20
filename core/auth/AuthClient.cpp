@@ -10,28 +10,21 @@
 namespace {
 constexpr auto tokenKey = "auth/sessionToken";
 QByteArray credentialsJson(const QString &email, const QString &password) {
-    return QJsonDocument(QJsonObject{
-        {QStringLiteral("email"), email},
-        {QStringLiteral("password"), password}
-    }).toJson(QJsonDocument::Compact);
+    return QJsonDocument(QJsonObject{{QStringLiteral("email"), email}, {QStringLiteral("password"), password}})
+        .toJson(QJsonDocument::Compact);
 };
 
 bool requestSucceeded(QNetworkReply *reply) {
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    return reply->error() == QNetworkReply::NoError
-        && status >= 200
-        && status < 300;
+    return reply->error() == QNetworkReply::NoError && status >= 200 && status < 300;
 };
-}
+} // namespace
 
 AuthClient::AuthClient(const Configuration &configuration, QObject *parent)
-    : QObject(parent),
-      configuration(configuration),
-      networkManager(new QNetworkAccessManager(this)),
+    : QObject(parent), configuration(configuration), networkManager(new QNetworkAccessManager(this)),
       settings(configuration.settingsFilePath.isEmpty()
                    ? new QSettings(this)
-                   : new QSettings(configuration.settingsFilePath, QSettings::IniFormat, this)) {
-};
+                   : new QSettings(configuration.settingsFilePath, QSettings::IniFormat, this)) {};
 
 AuthClient::State AuthClient::state() const {
     return currentState;
@@ -70,9 +63,7 @@ void AuthClient::setState(State state) {
 };
 
 void AuthClient::setProfile(const UserProfile &newProfile) {
-    if (profile.id == newProfile.id
-        && profile.email == newProfile.email
-        && profile.username == newProfile.username) {
+    if (profile.id == newProfile.id && profile.email == newProfile.email && profile.username == newProfile.username) {
         return;
     }
     profile = newProfile;
@@ -110,9 +101,7 @@ QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QBy
         request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     }
 
-    QNetworkReply *reply = post
-        ? networkManager->post(request, body)
-        : networkManager->get(request);
+    QNetworkReply *reply = post ? networkManager->post(request, body) : networkManager->get(request);
     activeReply = reply;
     return reply;
 };
@@ -140,12 +129,8 @@ void AuthClient::registerUser(const QString &email, const QString &password) {
         setState(SignedOut);
 
         if (status == 409 || status == 400) {
-            emit errorOccurred(
-                "registration_error",
-                status == 409
-                    ? "An account with this email already exists."
-                    : "Please check your email and password."
-            );
+            emit errorOccurred("registration_error", status == 409 ? "An account with this email already exists."
+                                                                   : "Please check your email and password.");
         } else if (status == 0) {
             emit errorOccurred("network_error", "Failed to connect to the server.");
         } else {
@@ -187,23 +172,18 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
             settings->setValue(tokenKey, token);
             settings->sync();
 
-            setProfile({
-                user.value("id").toString(),
-                user.value("email").toString(),
-                user.value("username").toString()
-            });
+            setProfile(
+                {user.value("id").toString(), user.value("email").toString(), user.value("username").toString()});
             setState(Authenticated);
             return;
         }
         setState(SignedOut);
 
         if (status == 401) {
-            emit errorOccurred(
-                "auth_error",
-                afterRegistration
-                    ? "Your account was created, but automatic sign-in failed. Please sign in manually."
-                    : "Invalid email or password."
-            );
+            emit errorOccurred("auth_error",
+                               afterRegistration
+                                   ? "Your account was created, but automatic sign-in failed. Please sign in manually."
+                                   : "Invalid email or password.");
         } else if (status == 0) {
             emit errorOccurred("network_error", "Failed to connect to the server.");
         } else {
@@ -245,11 +225,8 @@ void AuthClient::restoreSession() {
             const auto user = document.object();
             token = savedToken;
 
-            setProfile({
-                user.value("id").toString(),
-                user.value("email").toString(),
-                user.value("username").toString()
-            });
+            setProfile(
+                {user.value("id").toString(), user.value("email").toString(), user.value("username").toString()});
             setState(Authenticated);
             return;
         }
@@ -271,12 +248,12 @@ void AuthClient::logout() {
     if (currentState == LoggingOut) {
         return;
     }
-    
+
     cancelActiveRequest();
     const QString logoutToken = token.isEmpty() ? settings->value(tokenKey).toString() : token;
     setState(LoggingOut);
     emit sessionEnding();
-    
+
     token.clear();
     settings->remove(tokenKey);
     settings->sync();
@@ -286,12 +263,7 @@ void AuthClient::logout() {
         setState(SignedOut);
         return;
     }
-    auto *reply = sendRequest(
-        "/auth/logout",
-        true,
-        {},
-        logoutToken
-    );
+    auto *reply = sendRequest("/auth/logout", true, {}, logoutToken);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         if (activeReply == reply) {
             activeReply.clear();
