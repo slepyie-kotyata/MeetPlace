@@ -1,5 +1,6 @@
 #include "media/CallMedia.h"
 #include "call/CallController.h"
+#include "auth/AuthClient.h"
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
 
@@ -17,11 +18,18 @@
 namespace {
 class SignalingFixture : public QWebSocketServer {
   public:
-    SignalingFixture() : QWebSocketServer(QStringLiteral("media test"), NonSecureMode) {
+    SignalingFixture(QStringList peerIds = {"user1", "user2"})
+        : QWebSocketServer(QStringLiteral("media test"), NonSecureMode), peerIds(std::move(peerIds)) {
         connect(this, &QWebSocketServer::newConnection, this, [this] {
             auto *socket = nextPendingConnection();
             socket->setParent(this);
-            const auto id = QUrlQuery(socket->requestUrl()).queryItemValue("peer_id");
+            QString id;
+            for (const auto &candidate : std::as_const(this->peerIds)) {
+                if (!peers.contains(candidate)) {
+                    id = candidate;
+                    break;
+                }
+            }
             QJsonArray existing;
             for (auto it = peers.cbegin(); it != peers.cend(); ++it) {
                 existing.append(QJsonObject{{"peer_id", it.key()}, {"name", it.key()}});
@@ -57,6 +65,7 @@ class SignalingFixture : public QWebSocketServer {
         socket->sendTextMessage(QString::fromUtf8(QJsonDocument(message).toJson(QJsonDocument::Compact)));
     }
     QHash<QString, QWebSocket *> peers;
+    QStringList peerIds;
 };
 } // namespace
 
@@ -64,22 +73,23 @@ class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
     void multipleRemoteVideoOutputs() {
-        SignalingFixture fixture;
+        SignalingFixture fixture({"a", "b", "c"});
         QVERIFY(fixture.listen(QHostAddress::LocalHost));
         const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
         AudioManager audioA, audioB, audioC;
         LocalCameraManager cameraA, cameraB, cameraC;
-        CallController a(url), b(url), c(url);
+        AuthClient authA({}), authB({}), authC({});
+        CallController a(url, &authA), b(url, &authB), c(url, &authC);
         CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB), mediaC(c, audioC, cameraC);
         QVideoSink outputB, outputC;
         mediaA.attachRemoteVideoOutput("b", &outputB);
         mediaA.attachRemoteVideoOutput("c", &outputC);
-        const auto room = a.newRoomId();
-        a.joinCall(room, "a");
+        const QString room = "media-test-room";
+        a.joinRoom(room);
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
-        b.joinCall(room, "b");
+        b.joinRoom(room);
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::Connected, 15000);
-        c.joinCall(room, "c");
+        c.joinRoom(room);
         QTRY_COMPARE_WITH_TIMEOUT(a.participants()->rowCount(), 2, 10000);
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::Connected, 15000);
         QTRY_COMPARE_WITH_TIMEOUT(c.getState(), CallController::Connected, 15000);
@@ -130,7 +140,8 @@ class CallMediaTest : public QObject {
         }
         AudioManager audioA, audioB;
         LocalCameraManager cameraA, cameraB;
-        CallController a(url), b(url);
+        AuthClient authA({}), authB({});
+        CallController a(url, &authA), b(url, &authB);
         CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB);
         for (auto *call : {&a, &b}) {
             connect(call, &CallController::errorOccurred, this,
@@ -165,8 +176,8 @@ class CallMediaTest : public QObject {
         QImage image(160, 120, QImage::Format_RGBA8888);
         image.fill(Qt::cyan);
         const QVideoFrame frame(image);
-        const auto room = a.newRoomId();
-        a.joinCall(room, "user1");
+        const QString room = "media-test-room";
+        a.joinRoom(room);
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
         a.micToggleConfirmed(true);
         a.cameraToggleConfirmed(true);
@@ -177,7 +188,7 @@ class CallMediaTest : public QObject {
         for (int round = 0; round < 2; ++round) {
             audioAtA.clear();
             audioAtB.clear();
-            b.joinCall(room, "user2");
+            b.joinRoom(room);
             QTRY_VERIFY_WITH_TIMEOUT(
                 a.getState() == CallController::Connected || a.getState() == CallController::Disconnected, 15000);
             QCOMPARE(a.getState(), CallController::Connected);

@@ -274,8 +274,9 @@ void AuthClient::logout() {
     
     cancelActiveRequest();
     const QString logoutToken = token.isEmpty() ? settings->value(tokenKey).toString() : token;
-    
     setState(LoggingOut);
+    emit sessionEnding();
+    
     token.clear();
     settings->remove(tokenKey);
     settings->sync();

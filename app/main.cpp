@@ -4,6 +4,7 @@
 #include <QtQml/qqml.h>
 
 #include "call/CallController.h"
+#include "auth/AuthClient.h"
 #include "media/AudioManager.h"
 #include "media/CallMedia.h"
 #include "media/LocalCameraManager.h"
@@ -19,7 +20,10 @@ int main(int argc, char *argv[]) {
     qmlRegisterSingletonInstance("MeetPlace.Core", 1, 0, "AudioManager", &audioManager);
     const auto signaling =
         qEnvironmentVariable("MEETPLACE_SIGNALING_URL", QStringLiteral("wss://meetplace.enjine.ru/ws"));
-    CallController call{QUrl(signaling)};
+    AuthClient::Configuration authConfig;
+    authConfig.baseUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru"));
+    AuthClient auth(authConfig);
+    CallController call{QUrl(signaling), &auth};
     rtc::Configuration ice;
     ice.iceServers.emplace_back("stun:stun.l.google.com:19302");
     const auto turn = qgetenv("MEETPLACE_TURN_URL");

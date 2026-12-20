@@ -107,9 +107,7 @@ Rectangle {
 
             onClicked: {
                 homeAppWindow.isMeetingOpen = true
-                const room = Call.newRoomId()
-                console.info("Meeting ID: " + room)
-                Call.joinRoom(room)
+                Call.createRoom()
             }
         }
         MainButton_Light {

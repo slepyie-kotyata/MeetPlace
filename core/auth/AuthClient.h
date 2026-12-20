@@ -53,6 +53,7 @@ signals:
     void stateChanged();
     void profileChanged();
     void errorOccurred(const QString &code, const QString &message);
+    void sessionEnding();
 private:
     void setState(State state);
     void setProfile(const UserProfile &profile);
