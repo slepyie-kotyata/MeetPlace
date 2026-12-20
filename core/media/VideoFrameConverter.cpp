@@ -9,7 +9,7 @@ namespace {
 std::uint8_t clamp(int value) {
     return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
 }
-}
+} // namespace
 
 I420Frame videoFrameToI420(const QVideoFrame &frame) {
     if (!frame.isValid() || frame.width() < 16 || frame.height() < 16 || frame.width() > 4096 ||

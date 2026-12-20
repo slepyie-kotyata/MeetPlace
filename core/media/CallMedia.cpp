@@ -88,7 +88,7 @@ struct RemoteMedia {
             video->onFrame(nullptr);
     }
 };
-}
+} // namespace
 
 struct CallMedia::Impl {
     CallController &call;

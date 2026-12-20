@@ -16,7 +16,7 @@ QAudioDevice findDevice(const QList<QAudioDevice> &devices, const QString &id) {
             return device;
     return {};
 }
-}
+} // namespace
 
 AudioManager::AudioManager(QObject *parent)
     : QObject(parent), m_devices(new QMediaDevices(this)), m_timer(new QTimer(this)) {

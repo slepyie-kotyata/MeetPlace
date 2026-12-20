@@ -9,7 +9,7 @@ void checkOpus(int result) {
     if (result < 0)
         throw std::runtime_error(std::string("Opus: ") + opus_strerror(result));
 }
-}
+} // namespace
 
 OpusCodec::OpusCodec() : encoder(nullptr, opus_encoder_destroy), decoder(nullptr, opus_decoder_destroy) {
     int error = OPUS_OK;

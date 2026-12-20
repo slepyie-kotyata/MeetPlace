@@ -18,7 +18,7 @@ bool requestSucceeded(QNetworkReply *reply) {
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     return reply->error() == QNetworkReply::NoError && status >= 200 && status < 300;
 };
-}
+} // namespace
 
 AuthClient::AuthClient(const Configuration &configuration, QObject *parent)
     : QObject(parent), configuration(configuration), networkManager(new QNetworkAccessManager(this)),
@@ -133,7 +133,8 @@ void AuthClient::registerUser(const QString &email, const QString &password) {
         setState(SignedOut);
 
         if (status == 409 || status == 400) {
-            emit errorOccurred("registration_error", status == 409 ? "Аккаунт уже существует." : "Проверьте почту и пароль.");
+            emit errorOccurred("registration_error",
+                               status == 409 ? "Аккаунт уже существует." : "Проверьте почту и пароль.");
         } else if (status == 0) {
             emit errorOccurred("network_error", "Ошибка подключения к интернету.");
         } else {
@@ -183,7 +184,9 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
         setState(SignedOut);
 
         if (status == 401) {
-            emit errorOccurred("auth_error", afterRegistration ? "Аккаунт создан, но произошла ошибка входа. Попробуйте еще раз." : "Неправильная почта или пароль.");
+            emit errorOccurred("auth_error", afterRegistration
+                                                 ? "Аккаунт создан, но произошла ошибка входа. Попробуйте еще раз."
+                                                 : "Неправильная почта или пароль.");
         } else if (status == 0) {
             emit errorOccurred("network_error", "Ошибка подключения к интернету.");
         } else {

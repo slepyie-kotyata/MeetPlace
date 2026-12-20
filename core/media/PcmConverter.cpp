@@ -29,7 +29,7 @@ float sampleValue(const char *p, QAudioFormat::SampleFormat format) {
         throw std::invalid_argument("Unsupported PCM sample format");
     }
 }
-}
+} // namespace
 
 PcmConverter::PcmConverter(const QAudioFormat &format) : format(format) {
     if (!format.isValid() || format.sampleRate() < 8000 || format.sampleRate() > 192000 || format.channelCount() < 1 ||

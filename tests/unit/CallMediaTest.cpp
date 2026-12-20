@@ -97,7 +97,7 @@ class SignalingFixture : public QWebSocketServer {
     QHash<QString, QWebSocket *> peers;
     QStringList peerIds;
 };
-}
+} // namespace
 
 class CallMediaTest : public QObject {
     Q_OBJECT
