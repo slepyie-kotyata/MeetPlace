@@ -8,7 +8,6 @@ class AudioManager;
 class CallController;
 class LocalCameraManager;
 
-// Lives on the controller thread. The controller and device managers outlive it.
 class CallMedia : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool localVideoAvailable READ localVideoAvailable NOTIFY localVideoAvailableChanged)

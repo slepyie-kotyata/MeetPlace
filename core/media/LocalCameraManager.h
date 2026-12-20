@@ -31,9 +31,6 @@ class LocalCameraManager : public QObject {
 
   public slots:
     void setVideoSink(QVideoSink *sink);
-    // хэндшейк с CallController:
-    // CallController::cameraToggleRequested -> сюда,
-    // LocalCameraManager::cameraStateChanged -> CallController::cameraToggleConfirmed
     void onCameraToggleRequested(bool enable);
 
   signals:
@@ -42,8 +39,6 @@ class LocalCameraManager : public QObject {
     void selectedCameraChanged();
     void videoSinkChanged();
     void frameArrived(int width, int height, int pixelFormat);
-    // Delivered in this object's thread; consumers must establish their own
-    // ownership and thread policy before retaining or mapping the frame.
     void videoFrameAvailable(const QVideoFrame &frame);
     void cameraStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);
@@ -69,8 +64,8 @@ class LocalCameraManager : public QObject {
     bool m_previewRequested = false;
     bool m_callRequested = false;
     bool m_callCapturing = false;
-    QString m_lastDeviceId; // последняя успешно открытая камера (для toggle)
+    QString m_lastDeviceId;
     unsigned int m_requestGeneration = 0;
 };
 
-#endif // LOCALCAMERAMANAGER_H
+#endif

@@ -7,7 +7,6 @@ project(MeetPlace
 
 include(CTest)
 
-# Project configuration
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,9 +15,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Keep third-party libraries inside the application binary where possible.
-# In particular, a shared libdatachannel dylib makes the macOS bundle depend
-# on the build machine unless deployment copies and rewrites it correctly.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build third-party libraries statically" FORCE)
 
 if(APPLE AND NOT IOS)
@@ -37,8 +33,6 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS
 )
 
 qt_standard_project_setup(REQUIRES 6.10)
-
-# Dependencies
 
 include(FetchContent)
 
@@ -103,15 +97,12 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(libdatachannel)
 
-# Keep upstream Opus tests out of our CTest suite without changing the
-# project's BUILD_TESTING setting (Opus also consults that variable).
 function(meetplace_add_opus)
     set(BUILD_TESTING OFF)
     set(BUILD_SHARED_LIBS OFF)
     set(OPUS_BUILD_PROGRAMS OFF)
     set(OPUS_BUILD_TESTING OFF)
     set(OPUS_BUILD_SHARED_LIBRARY OFF)
-    # Avoid upstream ARM runtime-detection configuration failures for the PoC.
     set(OPUS_DISABLE_INTRINSICS ON)
     FetchContent_Declare(opus_source
         GIT_REPOSITORY https://github.com/xiph/opus.git
@@ -121,20 +112,13 @@ function(meetplace_add_opus)
 endfunction()
 meetplace_add_opus()
 
-# OpenH264 has no upstream CMake build. This PoC builds its portable C++
-# sources, without platform assembly, from the pinned upstream source lists.
+# OpenH264
 FetchContent_Declare(openh264_source
     GIT_REPOSITORY https://github.com/cisco/openh264.git
     GIT_TAG 8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0
 )
 FetchContent_MakeAvailable(openh264_source)
 include(cmake/OpenH264.cmake)
-
-# Project modules
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/importedcontent/CMakeLists.txt")
-    add_subdirectory(importedcontent)
-endif()
 
 add_subdirectory(core)
 

@@ -5,8 +5,6 @@
 #include <mutex>
 #include <optional>
 
-// Thread-safe decode/close boundary. The owner must keep this object alive
-// while calling it; callbacks should capture a shared_ptr to it.
 class OpusReceiveDecoder {
   public:
     std::optional<std::vector<std::int16_t>> decode(std::span<const std::uint8_t> packet);

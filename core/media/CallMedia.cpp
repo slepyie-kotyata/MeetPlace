@@ -30,7 +30,6 @@
 #include <utility>
 
 namespace {
-// The encoder uses this fixed size and rate for its H.264 profile.
 constexpr int Width = 160, Height = 120, Fps = 30;
 constexpr int AudioPt = 111, VideoPt = 96;
 constexpr auto VideoProfile = "packetization-mode=1;profile-level-id=42c00d;level-asymmetry-allowed=1";
@@ -42,8 +41,6 @@ struct EncodedVideo {
 };
 
 struct VideoEncoder {
-    // Only the pool worker accesses the encoder. The owner thread consumes at
-    // most one completed access unit before scheduling more work.
     std::unique_ptr<H264Codec> codec;
     std::atomic_bool failed{false};
     std::atomic_bool keyframe{true};
@@ -71,7 +68,6 @@ class VideoFeedback : public rtc::MediaHandler {
 struct VideoReceiver {
     H264Codec codec{Width, Height};
     std::mutex mutex;
-    // Older clients may send video without a camera-state message.
     bool enabled = true;
     quint64 generation = 0;
     QVideoFrame latest;
@@ -92,7 +88,7 @@ struct RemoteMedia {
             video->onFrame(nullptr);
     }
 };
-} // namespace
+}
 
 struct CallMedia::Impl {
     CallController &call;
@@ -131,8 +127,7 @@ struct CallMedia::Impl {
             return true;
         if (!offerer) {
             const auto offer = connection->remoteDescription();
-            // This first client pipeline negotiates its own fixed mids/codec
-            // parameters. Leave older clients' data-only calls alone.
+
             bool hasAudio = false, hasVideo = false;
             for (int i = 0; offer && i < offer->mediaCount(); ++i) {
                 const auto entry = offer->media(i);
@@ -166,8 +161,6 @@ struct CallMedia::Impl {
         auto audioHandler = std::make_shared<rtc::OpusRtpPacketizer>(audioConfig);
         audioHandler->addToChain(std::make_shared<rtc::RtcpSrReporter>(audioConfig));
         audioHandler->addToChain(std::make_shared<rtc::RtpDepacketizer>(48000));
-        // Incoming handlers run from tail to head. The RTCP receiver needs
-        // RTP headers, so it must see packets before depacketization.
         audioHandler->addToChain(std::make_shared<rtc::RtcpReceivingSession>());
         peer->audio->setMediaHandler(audioHandler);
         peer->audioSender = std::make_unique<OpusTrackSender>(peer->audio, random->generate());
@@ -232,8 +225,6 @@ struct CallMedia::Impl {
         if (peers.empty() || encoder->busy || clock.elapsed() - lastCapture < 1000 / Fps)
             return;
         lastCapture = clock.elapsed();
-        // Qt maps backend frames here in the capture owner's thread. Only a
-        // freshly allocated CPU image crosses into the encoder worker.
         const auto image = frame.toImage();
         if (image.isNull()) {
             report(QStringLiteral("Кадр камеры недоступен для кодирования"));

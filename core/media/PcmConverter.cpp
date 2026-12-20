@@ -29,7 +29,7 @@ float sampleValue(const char *p, QAudioFormat::SampleFormat format) {
         throw std::invalid_argument("Unsupported PCM sample format");
     }
 }
-} // namespace
+}
 
 PcmConverter::PcmConverter(const QAudioFormat &format) : format(format) {
     if (!format.isValid() || format.sampleRate() < 8000 || format.sampleRate() > 192000 || format.channelCount() < 1 ||
@@ -38,8 +38,6 @@ PcmConverter::PcmConverter(const QAudioFormat &format) : format(format) {
          format.sampleFormat() != QAudioFormat::Int32 && format.sampleFormat() != QAudioFormat::Float))
         throw std::invalid_argument("Unsupported PCM format");
     if (format.sampleRate() > 48000) {
-        // A streaming windowed-sinc low pass before downsampling. Leave a
-        // transition band below 24 kHz to suppress out-of-band aliases.
         const double cutoff = 20000.0 / format.sampleRate();
         double sum = 0;
         for (int tap = 0; tap < FilterTaps; ++tap) {

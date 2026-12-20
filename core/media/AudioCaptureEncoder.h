@@ -10,15 +10,10 @@
 
 class AudioManager;
 
-// Synchronous capture-side adapter. All methods must run in its Qt thread.
-// Reset codec/conversion state when the source stops or changes, even if the
-// next format is identical. The sample clock survives reset for this object's
-// lifetime; it does not account for time spent with capture stopped.
 class AudioCaptureEncoder : public QObject {
     Q_OBJECT
   public:
     explicit AudioCaptureEncoder(QObject *parent = nullptr);
-    // The manager and encoder must share a Qt thread. Passing nullptr detaches.
     void setAudioManager(AudioManager *manager);
 
   public slots:

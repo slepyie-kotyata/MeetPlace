@@ -4,7 +4,6 @@
 #include <QObject>
 #include <memory>
 
-// Thread-safe producer handle, safe to retain after the Qt mailbox is deleted.
 class AudioFrameMailbox : public QObject {
     Q_OBJECT
   public:

@@ -6,7 +6,6 @@
 #include <span>
 #include <vector>
 
-// Streaming PCM-to-48 kHz mono converter for the codec PoC. Not thread-safe.
 class PcmConverter {
   public:
     explicit PcmConverter(const QAudioFormat &format);

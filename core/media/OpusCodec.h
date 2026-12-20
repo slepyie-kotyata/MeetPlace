@@ -8,11 +8,10 @@
 struct OpusEncoder;
 struct OpusDecoder;
 
-// One instance per stream; instances are stateful and not thread-safe.
 class OpusCodec {
   public:
     static constexpr int SampleRate = 48000;
-    static constexpr int FrameSamples = 960; // 20 ms, mono
+    static constexpr int FrameSamples = 960; // 20ms, mono
 
     OpusCodec();
     ~OpusCodec();

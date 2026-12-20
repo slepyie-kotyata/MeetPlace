@@ -59,7 +59,6 @@ std::vector<std::uint8_t> H264Codec::encode(std::span<const std::uint8_t> i420) 
     picture.iPicHeight = impl->height;
     picture.iStride[0] = impl->width;
     picture.iStride[1] = picture.iStride[2] = impl->width / 2;
-    // OpenH264's API takes mutable pointers but does not modify source pixels.
     picture.pData[0] = const_cast<std::uint8_t *>(i420.data());
     picture.pData[1] = picture.pData[0] + ySize;
     picture.pData[2] = picture.pData[1] + ySize / 4;
@@ -74,7 +73,7 @@ std::vector<std::uint8_t> H264Codec::encode(std::span<const std::uint8_t> i420) 
             bytes += static_cast<std::size_t>(layer.pNalLengthInByte[n]);
         output.insert(output.end(), layer.pBsBuf, layer.pBsBuf + bytes);
     }
-    return output; // may be empty when the encoder skips a frame
+    return output;
 }
 
 I420Frame H264Codec::decode(std::span<const std::uint8_t> accessUnit) {

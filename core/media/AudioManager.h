@@ -44,9 +44,6 @@ class AudioManager : public QObject {
   public slots:
     void selectInput(const QString &deviceId);
     void selectOutput(const QString &deviceId);
-    // хэндшейк с CallController:
-    // CallController::micToggleRequested -> сюда,
-    // AudioManager::micStateChanged -> CallController::micToggleConfirmed
     void onMicToggleRequested(bool enable);
 
   signals:
@@ -59,8 +56,6 @@ class AudioManager : public QObject {
     void inputVolumeChanged();
     void outputVolumeChanged();
     void captureStopped();
-    // PCM is an owned copy in the active source's actual format. Consumers
-    // must reset their conversion state when the format or device changes.
     void pcmAvailable(const QByteArray &pcm, const QAudioFormat &format);
     void micStateChanged(bool enabled);
     void mediaErrorOccurred(const QString &code, const QString &message);

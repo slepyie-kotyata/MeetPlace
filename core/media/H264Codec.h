@@ -8,10 +8,9 @@
 struct I420Frame {
     int width = 0;
     int height = 0;
-    std::vector<std::uint8_t> pixels; // tightly packed Y, U, V planes
+    std::vector<std::uint8_t> pixels;
 };
 
-// One instance per stream, accessed from one thread. Annex B access units.
 class H264Codec {
   public:
     H264Codec(int width, int height, int fps = 30, int bitrate = 500000);

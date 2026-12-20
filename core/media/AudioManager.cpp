@@ -16,7 +16,7 @@ QAudioDevice findDevice(const QList<QAudioDevice> &devices, const QString &id) {
             return device;
     return {};
 }
-} // namespace
+}
 
 AudioManager::AudioManager(QObject *parent)
     : QObject(parent), m_devices(new QMediaDevices(this)), m_timer(new QTimer(this)) {
@@ -32,8 +32,7 @@ AudioManager::AudioManager(QObject *parent)
     connect(m_timer, &QTimer::timeout, this, [this] {
         if (!m_io)
             return;
-        // Drain enough for high-rate multichannel PCM without monopolizing the
-        // event loop. Signals may synchronously stop or replace the source.
+
         const auto *source = m_source;
         alignas(float) char buf[4096];
         for (int chunks = 0; chunks < 16 && m_io && m_source == source; ++chunks) {
