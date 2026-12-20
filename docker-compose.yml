@@ -21,8 +21,8 @@ services:
       - --max-port=49200
       - --realm=turn.example.ru
       - --fingerprint
-      - --lt-cred-mech
-      - --user=${TURN_USERNAME}:${TURN_PASSWORD}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SHARED_SECRET}
       - --no-cli
       - --no-tls
       - --no-dtls
