@@ -11,7 +11,7 @@ struct OpusDecoder;
 class OpusCodec {
   public:
     static constexpr int SampleRate = 48000;
-    static constexpr int FrameSamples = 960; // 20ms, mono
+    static constexpr int FrameSamples = 960; // 20 мс моно
 
     OpusCodec();
     ~OpusCodec();

@@ -20,6 +20,8 @@ class CallMedia : public QObject {
     QVideoSink *remoteVideo();
     bool localVideoAvailable() const;
     bool remoteVideoAvailable() const;
+
+    // для QML
     Q_INVOKABLE void attachVideoOutput(bool local, QVideoSink *output);
     Q_INVOKABLE void attachRemoteVideoOutput(const QString &peerId, QVideoSink *output);
     Q_INVOKABLE void detachRemoteVideoOutput(const QString &peerId, QVideoSink *output);

@@ -11,6 +11,6 @@ class OpusReceiveDecoder {
     void close();
 
   private:
-    std::mutex mutex;
+    std::mutex mutex; // чтобы close не закрыл кодек посреди decode
     std::optional<OpusCodec> codec{std::in_place};
 };

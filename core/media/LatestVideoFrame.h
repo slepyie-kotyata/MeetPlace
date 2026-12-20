@@ -6,7 +6,7 @@
 
 class LatestVideoFrame {
   public:
-    bool push(QVideoFrame frame);
+    bool push(QVideoFrame frame); // новый кадр заменяет старый
     std::optional<QVideoFrame> take();
     void close();
 

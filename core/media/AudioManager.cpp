@@ -86,6 +86,7 @@ Qt::PermissionStatus AudioManager::ensureMicPermission(const std::function<void(
     return Qt::PermissionStatus::Granted;
 }
 
+// микрофон один на звонок и настройки
 void AudioManager::updateCapture() {
     if (!m_meterRequested && !m_callRequested) {
         closeInput();

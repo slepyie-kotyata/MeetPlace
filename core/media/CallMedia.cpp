@@ -153,12 +153,15 @@ struct CallMedia::Impl {
         const auto audioSsrc = random->bounded(1u, UINT32_MAX);
         const auto videoSsrc = audioSsrc == UINT32_MAX - 1 ? 1 : audioSsrc + 1;
         const auto cname = std::to_string(random->generate64());
+
+        // аудиотрек
         rtc::Description::Audio audioDesc("audio", rtc::Description::Direction::SendRecv);
         audioDesc.addOpusCodec(AudioPt);
         audioDesc.addSSRC(audioSsrc, cname);
         peer->audio = connection->addTrack(audioDesc);
         const auto audioConfig = std::make_shared<rtc::RtpPacketizationConfig>(audioSsrc, cname, AudioPt, 48000);
         auto audioHandler = std::make_shared<rtc::OpusRtpPacketizer>(audioConfig);
+        // на приёме идём снизу вверх
         audioHandler->addToChain(std::make_shared<rtc::RtcpSrReporter>(audioConfig));
         audioHandler->addToChain(std::make_shared<rtc::RtpDepacketizer>(48000));
         audioHandler->addToChain(std::make_shared<rtc::RtcpReceivingSession>());
@@ -171,6 +174,7 @@ struct CallMedia::Impl {
         peer->audioSession.setVolume(audio.outputVolume());
         peer->audioSession.start(peer->audio, audio.outputDevice());
 
+        // видеотрек
         rtc::Description::Video videoDesc("video", rtc::Description::Direction::SendRecv);
         videoDesc.addH264Codec(VideoPt, VideoProfile);
         videoDesc.addSSRC(videoSsrc, cname);
@@ -201,6 +205,7 @@ struct CallMedia::Impl {
                 if (!decoded.pixels.empty()) {
                     auto frame = i420ToVideoFrame(decoded);
                     std::lock_guard guard(state->mutex);
+                    // камера собеседника могла выключиться
                     if (generation == state->generation)
                         state->latest = std::move(frame);
                 }
@@ -237,7 +242,7 @@ struct CallMedia::Impl {
             QPainter painter(&owned);
             painter.drawImage((Width - scaled.width()) / 2, (Height - scaled.height()) / 2, scaled);
         }
-        const auto timestamp = static_cast<quint32>(lastCapture * 90);
+        const auto timestamp = static_cast<quint32>(lastCapture * 90); // миллисекунды в такты RTP (90 кГц)
         if (lastCapture - lastKeyframe >= 1000) {
             encoder->keyframe = true;
             lastKeyframe = lastCapture;
@@ -263,6 +268,7 @@ struct CallMedia::Impl {
         });
     }
 
+    // отправка и показ видео
     void deliverVideo() {
         std::optional<EncodedVideo> packet;
         {
@@ -270,6 +276,7 @@ struct CallMedia::Impl {
             packet = std::exchange(encoder->ready, std::nullopt);
         }
         for (auto &[id, peer] : peers) {
+            // кадр со старого включения камеры
             if (packet && packet->generation == captureGeneration && call.isCameraEnabled() && peer->video->isOpen()) {
                 try {
                     peer->video->sendFrame(packet->bytes, rtc::FrameInfo(peer->videoBase + packet->timestamp));
@@ -362,6 +369,8 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
     });
     connect(&controller, &CallController::roomJoinedChanged, this,
             [&state](bool joined) { state.updateState(joined); });
+
+    // запросы от CallController
     connect(&controller, &CallController::micToggleRequested, this, [&state](bool enabled) {
         if (state.inRoom)
             state.audio.onMicToggleRequested(enabled);
@@ -370,8 +379,11 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
         if (state.inRoom)
             state.camera.onCameraToggleRequested(enabled);
     });
+
+    // подтверждение для CallController
     connect(&audio, &AudioManager::micStateChanged, &controller, &CallController::micToggleConfirmed);
     connect(&camera, &LocalCameraManager::cameraStateChanged, &controller, &CallController::cameraToggleConfirmed);
+
     connect(&audio, &AudioManager::mediaErrorOccurred, &controller, &CallController::mediaError);
     connect(&camera, &LocalCameraManager::mediaErrorOccurred, &controller, &CallController::mediaError);
     connect(&camera, &LocalCameraManager::videoFrameAvailable, this,

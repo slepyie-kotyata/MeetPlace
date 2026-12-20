@@ -4,13 +4,14 @@
 #include <QObject>
 #include <memory>
 
+// очередь звука из WebRTC в Qt-поток
 class AudioFrameMailbox : public QObject {
     Q_OBJECT
   public:
     struct State;
     using Handle = std::shared_ptr<State>;
     enum class PostResult { Queued, Full, Closed, Invalid, Error };
-    static constexpr qsizetype MaxQueuedBytes = 48000 * 2 * 120 / 1000;
+    static constexpr qsizetype MaxQueuedBytes = 48000 * 2 * 120 / 1000; // 120 мс звука
     explicit AudioFrameMailbox(QObject *parent = nullptr);
     ~AudioFrameMailbox() override;
     Handle handle() const;

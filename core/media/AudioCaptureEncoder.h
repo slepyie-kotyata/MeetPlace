@@ -21,7 +21,7 @@ class AudioCaptureEncoder : public QObject {
     void reset();
 
   signals:
-    void packetReady(const QByteArray &packet, quint64 timestamp);
+    void packetReady(const QByteArray &packet, quint64 timestamp); // метка в отсчётах 48 кГц
     void errorOccurred(const QString &message);
 
   private:

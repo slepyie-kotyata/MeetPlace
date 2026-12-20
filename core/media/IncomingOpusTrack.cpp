@@ -20,6 +20,7 @@ IncomingOpusTrack::IncomingOpusTrack(std::shared_ptr<rtc::Track> input, AudioFra
         state->failed = true;
         return;
     }
+    // при закрытии трека лямбда может ещё работать
     track->onFrame([shared = state](rtc::binary bytes, rtc::FrameInfo info) {
         if (shared->closed)
             return;

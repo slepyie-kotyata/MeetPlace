@@ -20,6 +20,7 @@ I420Frame videoFrameToI420(const QVideoFrame &frame) {
         throw std::runtime_error("Cannot convert video frame to image");
     const int width = image.width(), height = image.height(), ySize = width * height;
     I420Frame output{width, height, std::vector<std::uint8_t>(ySize * 3 / 2)};
+    // одна пара U и V на блок 2х2
     for (int y = 0; y < height; y += 2) {
         for (int x = 0; x < width; x += 2) {
             int sumR = 0, sumG = 0, sumB = 0;
@@ -54,6 +55,7 @@ QVideoFrame i420ToVideoFrame(const I420Frame &frame) {
     if (!result.map(QVideoFrame::WriteOnly))
         throw std::runtime_error("Cannot map output video frame");
     const int ySize = frame.width * frame.height;
+    // у Qt в конце строки могут быть лишние байты
     for (int plane = 0; plane < 3; ++plane) {
         const int width = plane ? frame.width / 2 : frame.width;
         const int height = plane ? frame.height / 2 : frame.height;

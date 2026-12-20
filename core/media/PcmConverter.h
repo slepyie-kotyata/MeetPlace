@@ -9,7 +9,7 @@
 class PcmConverter {
   public:
     explicit PcmConverter(const QAudioFormat &format);
-    std::vector<std::int16_t> convert(std::span<const std::byte> bytes);
+    std::vector<std::int16_t> convert(std::span<const std::byte> bytes); // на выходе моно 48 кГц
 
   private:
     QAudioFormat format;

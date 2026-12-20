@@ -5,7 +5,7 @@
 #include <array>
 
 struct EncodedAudioFrame {
-    std::uint64_t timestamp;
+    std::uint64_t timestamp; // метка первого отсчёта кадра
     std::vector<std::uint8_t> packet;
 };
 

@@ -38,6 +38,7 @@ class AudioManager : public QObject {
     float outputVolume() const;
     void setOutputVolume(float volume);
 
+    // индикатор микрофона в настройках
     Q_INVOKABLE void startMeter();
     Q_INVOKABLE void stopMeter();
 
@@ -90,4 +91,4 @@ class AudioManager : public QObject {
     bool m_permissionPending = false;
 };
 
-#endif // AUDIOMANAGER_H
+#endif

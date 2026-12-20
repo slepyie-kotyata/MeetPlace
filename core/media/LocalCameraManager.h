@@ -26,6 +26,7 @@ class LocalCameraManager : public QObject {
     QString selectedCameraId() const;
     QVideoSink *videoSink() const;
 
+    // предпросмотр камеры в настройках
     Q_INVOKABLE void start(const QString &deviceId = {});
     Q_INVOKABLE void stop();
 
