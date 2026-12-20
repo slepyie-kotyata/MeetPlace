@@ -3,6 +3,7 @@
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -46,12 +47,8 @@ CallController::CallController(const QUrl &url, AuthClient *authClient, QObject 
     peerManager = new PeerManager(this);
     networkManager = new QNetworkAccessManager(this);
 
-    if (authClient) {
-        connect(authClient, &AuthClient::sessionEnding, this, [this] {
-            createRoomReply.clear();
-            leaveCall();
-        });
-    }
+    if (authClient)
+        connect(authClient, &AuthClient::sessionEnding, this, &CallController::leaveCall);
     connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
@@ -264,6 +261,9 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
         return;
     peerStates[peerId] = state;
     updatePeerConnectionState();
+    if (state == "failed")
+        emit errorOccurred("turn_connection_error",
+                           tr("Could not connect through TURN. Try joining again."));
     if (state == "connected") {
         sendMediaState(QStringLiteral("audio"), micEnabled);
         sendMediaState(QStringLiteral("video"), cameraEnabled);
@@ -349,7 +349,8 @@ void CallController::updatePeerConnectionState() {
 }
 
 void CallController::createRoom() {
-    if (createRoomReply || intentionalLeave || (connState != Idle && connState != Disconnected && connState != Error))
+    if (!authClient || !authClient->authenticated() || createRoomReply || intentionalLeave ||
+        (connState != Idle && connState != Disconnected && connState != Error))
         return;
 
     QNetworkRequest request(roomUrl);
@@ -389,21 +390,81 @@ void CallController::joinRoom(const QString &roomId) {
         pendingJoinRoomId = room;
         return;
     }
-    if (connState != Idle && connState != Disconnected && connState != Error)
+    if (createRoomReply || turnReply || (connState != Idle && connState != Disconnected && connState != Error))
         return;
+    if (!authClient || !authClient->authenticated()) {
+        emit errorOccurred("turn_session_error", tr("Sign in to join the call."));
+        return;
+    }
+    if (sigClient->isActive()) {
+        leaveCall();
+        if (intentionalLeave) {
+            pendingJoinRoomId = room;
+            return;
+        }
+    }
     intentionalLeave = false;
     setRoomJoined(false);
     clearPeerConnections();
     id.clear();
     currentRoomId = room;
+
+    QNetworkRequest request(authClient->apiUrl(QStringLiteral("/creds")));
+    request.setRawHeader("Accept", "application/json");
+    request.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + authClient->sessionToken().toUtf8());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(10000);
+    auto *reply = networkManager->post(request, QByteArray{});
+    turnReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, room] {
+        reply->deleteLater();
+        if (turnReply != reply)
+            return;
+        turnReply.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || status != 200 ||
+            !configureTurn(QJsonDocument::fromJson(reply->readAll()).object())) {
+            setState(Error);
+            emit errorOccurred("turn_credentials_error",
+                               tr("Could not get valid TURN credentials. Try joining again."));
+            return;
+        }
+
+        if (!authClient || !authClient->authenticated()) {
+            setState(Error);
+            emit errorOccurred("turn_session_error", tr("Sign in to join the call."));
+            return;
+        }
+        QUrl url(signalingUrl);
+        QUrlQuery query;
+        query.addQueryItem("room_id", room);
+        url.setQuery(query);
+        sigClient->connectToServer(url, authClient->sessionToken());
+    });
     setState(Connecting);
+}
 
-    QUrl url(signalingUrl);
-    QUrlQuery query;
-    query.addQueryItem("room_id", room);
-    url.setQuery(query);
+bool CallController::configureTurn(const QJsonObject &credentials) {
+    const auto username = credentials.value("username").toString();
+    const auto password = credentials.value("credential").toString();
+    const auto expiresAt = QDateTime::fromString(credentials.value("expires_at").toString(), Qt::ISODate);
+    const auto uri = credentials.value("url").toString().trimmed();
+    if (username.trimmed().isEmpty() || password.trimmed().isEmpty() || !expiresAt.isValid() ||
+        expiresAt <= QDateTime::currentDateTimeUtc() || !uri.startsWith("turn:", Qt::CaseInsensitive))
+        return false;
 
-    sigClient->connectToServer(url, authClient->sessionToken());
+    // TURN URIs usually omit //; parse the endpoint as a URL authority. Libjuice supports UDP TURN.
+    const auto endpoint = uri.mid(5);
+    const QUrl url(endpoint.startsWith("//") ? uri : QStringLiteral("turn://") + endpoint, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || url.authority().contains('@') || !url.path().isEmpty() ||
+        url.hasFragment() || (url.hasQuery() && url.query() != QStringLiteral("transport=udp")) || url.port() == 0)
+        return false;
+
+    rtc::Configuration ice;
+    ice.iceTransportPolicy = rtc::TransportPolicy::Relay;
+    ice.iceServers.emplace_back(url.host(QUrl::EncodeUnicode).toStdString(), static_cast<uint16_t>(url.port(3478)),
+                                username.toStdString(), password.toStdString());
+    return peerManager->setConfiguration(ice);
 }
 
 void CallController::setRoomJoined(bool joined) {
@@ -421,6 +482,11 @@ void CallController::setRoomJoined(bool joined) {
 
 void CallController::leaveCall() {
     pendingJoinRoomId.clear();
+    createRoomReply.clear();
+    if (auto *reply = turnReply.data()) {
+        turnReply.clear();
+        reply->abort();
+    }
     intentionalLeave = intentionalLeave || sigClient->isActive();
     setRoomJoined(false);
     clearPeerConnections();

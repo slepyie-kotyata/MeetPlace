@@ -1,12 +1,12 @@
 # Клиентский WebRTC transport
 
-Вход в комнату остаётся прежним: `joinCall(roomId, peerId)` использует `peer_id` в query. Signaling для offer, answer и ICE ожидает `peer_id` отправителя, `target_id` адресата и данные в `payload`. Совместимость требует соответствующей реализации на signaling-сервере. `joined` означает только вход в комнату. Состояние `Connected` выставляется, когда все известные peer-соединения подключены; при отсутствии участников остаётся `JoinedRoom`.
+`joinRoom(roomId)` открывает WebSocket с `room_id` в query и токеном сессии в заголовке `Authorization`. Signaling для offer, answer и ICE передаёт `peer_id` получателю, а клиент указывает `target_id` и данные в `payload`. `joined` означает только вход в комнату. Состояние `Connected` выставляется, когда все известные peer-соединения подключены; при отсутствии участников остаётся `JoinedRoom`.
 
 Тест локального транспорта запускается командой `ctest --test-dir build/Desktop_Debug --output-on-failure`. `call-tests` создаёт временный DataChannel до offer, проверяет обмен в обе стороны и повторное подключение. Для проверки входа и переключения локальных устройств можно запустить `call-sandbox <room_id> <peer_id>`; это не тест обмена через DataChannel. Реальный интернет-тест требует двух разных сетей и совместимого signaling-сервера.
 
 ## Настройка ICE
 
-До создания peer можно передать `rtc::Configuration` через `controller.getPeerManager()->setConfiguration(config)`. По умолчанию используется существующий публичный STUN. Полный список `iceServers` заменяет значение по умолчанию. TURN credentials передаются отдельно конструктору `rtc::IceServer(host, port, username, password, relayType)`; не сохраняйте их в исходниках, аргументах командной строки и логах. Режим relay-only задаётся `config.iceTransportPolicy = rtc::TransportPolicy::Relay` и требует хотя бы одного TURN-сервера. Изменить конфигурацию во время существования соединений нельзя.
+Перед каждым входом в комнату `CallController` отправляет `POST /creds` на API с токеном текущей сессии и проверяет `url`, `username`, `credential` и `expires_at`. WebSocket открывается после настройки ICE с полученным UDP TURN-сервером в режиме `Relay`. При ошибке клиент предлагает повторить вход; STUN и прямое соединение для звонков не используются. `MEETPLACE_SIGNALING_URL` меняет только адрес WebSocket.
 
 В закреплённой libdatachannel `Candidate` содержит `mid`, но не предоставляет `sdp_m_line_index`; клиент не выдумывает индекс. Для диагностики выбранного маршрута API предоставляет `PeerConnection::getSelectedCandidatePair()` и `Candidate::type()`. Не выводите адреса кандидатов и credentials в публичные отчёты. Реальную работу relay-only необходимо подтвердить при наличии TURN и совместимого signaling-сервера.
 
