@@ -51,22 +51,11 @@ Rectangle {
         }
     }
 
-    Edit_3 {
-        id: edit_2
-
-        anchors.left: parent.left
-        anchors.leftMargin: 469
-        anchors.top: parent.top
-        anchors.topMargin: 71
-
-        clip: true
-    }
-
     MainButton_Light {
         id: mainButton_Exit
 
         x: 278
-        y: 220
+        y: 170
 
         width: 177
 
@@ -88,21 +77,22 @@ Rectangle {
     }
 
     ControlsTextField {
-        id: nameTextField
+            id: nameTextField
 
-        x: 277
-        y: 61
+            x: 277
+            y: 61
 
-        height: 39.02
-        width: 219.47
+            height: 39.02
+            width: 219.47
 
-        enabled: true
-        placeholder: qsTr("Имя пользователя")
-        textFontNodeFontPixelSize: 14
-        textFontNodeHeight: 18
-        textFontNodeWidth: 134
-        textFontNodeY: 10.25
-    }
+            enabled: false
+
+            placeholder: qsTr("Имя пользователя")
+            textFontNodeFontPixelSize: 14
+            textFontNodeHeight: 18
+            textFontNodeWidth: 134
+            textFontNodeY: 10.25
+        }
 
     ControlsTextField {
         id: emailTextField
@@ -113,28 +103,12 @@ Rectangle {
         height: 39.02
         width: 219.47
 
-        enabled: true
+        enabled: false
+
         placeholder: qsTr("Почта пользователя")
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 147
-        textFontNodeY: 10.25
-    }
-
-    ControlsTextField {
-        id: phoneTextField
-
-        x: 277
-        y: 160.98
-
-        height: 39.02
-        width: 219.47
-
-        enabled: true
-        placeholder: qsTr("Телефон пользователя")
-        textFontNodeFontPixelSize: 14
-        textFontNodeHeight: 18
-        textFontNodeWidth: 165
         textFontNodeY: 10.25
     }
 
