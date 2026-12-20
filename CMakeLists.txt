@@ -16,6 +16,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Keep third-party libraries inside the application binary where possible.
+# In particular, a shared libdatachannel dylib makes the macOS bundle depend
+# on the build machine unless deployment copies and rewrites it correctly.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build third-party libraries statically" FORCE)
+
+if(APPLE AND NOT IOS)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version")
+endif()
+
 # Qt
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS

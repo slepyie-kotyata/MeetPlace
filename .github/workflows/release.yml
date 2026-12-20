@@ -118,7 +118,42 @@ jobs:
       - name: Package macOS app
         if: runner.os == 'macOS'
         run: |
+          set -euo pipefail
           macdeployqt build/release/app/appMeetPlace.app -qmldir=app/qml -always-overwrite
+          app=build/release/app/appMeetPlace.app
+
+          # A successful macdeployqt invocation is not enough: reject bundles
+          # that still point at Qt or build-tree libraries on the runner.
+          while IFS= read -r -d '' binary; do
+            if file "$binary" | grep -q 'Mach-O'; then
+              dependencies=$(otool -L "$binary")
+              if grep -Eq '/(opt|usr/local)/(homebrew|opt)|/Users/runner|/Users/.*/MeetPlace/build|@rpath/[^/]+$' <<< "$dependencies"; then
+                echo "Non-portable dependency in $binary:" >&2
+                echo "$dependencies" >&2
+                exit 1
+              fi
+            fi
+          done < <(find "$app/Contents" -type f -print0)
+
+          # macdeployqt may leave an ad-hoc signature whose resource seal is
+          # stale after copying frameworks. Re-sign the completed bundle, then
+          # verify exactly what will be shipped.
+          codesign --deep --force --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          python3 - "$app/Contents/MacOS/appMeetPlace" <<'PY'
+          import subprocess
+          import sys
+
+          process = subprocess.Popen([sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+          try:
+              process.wait(timeout=15)
+          except subprocess.TimeoutExpired:
+              process.terminate()
+              process.wait(timeout=5)
+          else:
+              error = process.stderr.read().decode(errors="replace")
+              raise SystemExit(f"Packaged macOS app exited unexpectedly ({process.returncode}):\n{error}")
+          PY
           ditto -c -k --sequesterRsrc --keepParent build/release/app/appMeetPlace.app "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}"
 
       - name: Package Windows app
@@ -128,6 +163,13 @@ jobs:
           $app = (Get-ChildItem build/release -Filter appMeetPlace.exe -Recurse | Select-Object -First 1).FullName
           if (!$app) { throw "appMeetPlace.exe not found" }
           windeployqt --qmldir app/qml --release $app
+          $process = Start-Process -FilePath $app -PassThru -WorkingDirectory (Split-Path $app)
+          if (!$process.WaitForExit(15000)) {
+            $process.Kill()
+            $process.WaitForExit()
+          } elseif ($process.ExitCode -ne 0) {
+            throw "Packaged Windows app exited with code $($process.ExitCode)"
+          }
           Compress-Archive -Path "$(Split-Path $app)/*" -DestinationPath "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}" -Force
 
       - name: Package Linux app
