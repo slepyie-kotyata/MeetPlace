@@ -11,7 +11,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// Manager owns the lifetime of upgraded WebSocket connections.
 type Manager struct {
 	mu       sync.Mutex
 	stopping bool
