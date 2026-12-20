@@ -141,18 +141,7 @@ jobs:
           macdeployqt build/release/app/appMeetPlace.app -qmldir=app/qml -always-overwrite
           app=build/release/app/appMeetPlace.app
 
-          # A successful macdeployqt invocation is not enough: reject bundles
-          # that still point at Qt or build-tree libraries on the runner.
-          while IFS= read -r -d '' binary; do
-            if file "$binary" | grep -q 'Mach-O'; then
-              dependencies=$(otool -L "$binary")
-              if grep -Eq '/(opt|usr/local)/(homebrew|opt)|/Users/runner|/Users/.*/MeetPlace/build|@rpath/[^/]+$' <<< "$dependencies"; then
-                echo "Non-portable dependency in $binary:" >&2
-                echo "$dependencies" >&2
-                exit 1
-              fi
-            fi
-          done < <(find "$app/Contents" -type f -print0)
+          python3 .github/scripts/check-macos-bundle.py "$app" --strip-external-rpaths
 
           # macdeployqt may leave an ad-hoc signature whose resource seal is
           # stale after copying frameworks. Re-sign the completed bundle, then
@@ -160,18 +149,31 @@ jobs:
           codesign --deep --force --sign - "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           python3 - "$app/Contents/MacOS/appMeetPlace" <<'PY'
+          import os
           import subprocess
           import sys
+          import tempfile
+          from pathlib import Path
 
-          process = subprocess.Popen([sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-          try:
-              process.wait(timeout=15)
-          except subprocess.TimeoutExpired:
-              process.terminate()
-              process.wait(timeout=5)
-          else:
-              error = process.stderr.read().decode(errors="replace")
-              raise SystemExit(f"Packaged macOS app exited unexpectedly ({process.returncode}):\n{error}")
+          executable = Path(sys.argv[1]).resolve()
+          plugin = executable.parent.parent / "PlugIns/multimedia/libffmpegmediaplugin.dylib"
+          environment = {
+              key: value for key, value in os.environ.items()
+              if not key.startswith("DYLD_") and key not in {"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH"}
+          }
+          environment.update(QT_MEDIA_BACKEND="ffmpeg", QT_DEBUG_PLUGINS="1", QT_FORCE_STDERR_LOGGING="1")
+          with tempfile.TemporaryFile() as log:
+              try:
+                  result = subprocess.run([executable], stdout=subprocess.DEVNULL, stderr=log, env=environment, timeout=15)
+              except subprocess.TimeoutExpired:
+                  log.seek(0)
+                  output = log.read().decode(errors="replace")
+                  if f'"{plugin}" loaded library' not in output:
+                      raise SystemExit(f"Packaged FFmpeg media plugin did not load:\n{output}")
+              else:
+                  log.seek(0)
+                  output = log.read().decode(errors="replace")
+                  raise SystemExit(f"Packaged macOS app exited unexpectedly ({result.returncode}):\n{output}")
           PY
           ditto -c -k --sequesterRsrc --keepParent build/release/app/appMeetPlace.app "MeetPlace-${{ steps.project.outputs.version }}-${{ matrix.suffix }}"
 
