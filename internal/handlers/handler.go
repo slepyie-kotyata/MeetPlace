@@ -14,9 +14,6 @@ import (
 	"gorm.io/gorm"
 	// "meet_place/internal/ws"
 )
-
-//TODO если позволит логика перенести часть ws хэндлера в этот пакет
-
 type HandlerService struct {
 	userRepo    *repository.UserRepository
 	sessionRepo *repository.SessionRepository
@@ -38,7 +35,6 @@ func (hs *HandlerService) writeResponse(w http.ResponseWriter, message any) {
 }
 
 func (hs *HandlerService) getToken(r *http.Request, w http.ResponseWriter) (string, bool) {
-	// TODO: получить токен из строки заголовка
 	authHeader := strings.Split(r.Header.Get("Authorization"), " ")
 	if len(authHeader) == 1 {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
@@ -48,7 +44,6 @@ func (hs *HandlerService) getToken(r *http.Request, w http.ResponseWriter) (stri
 }
 
 func (hs *HandlerService) getUser(ctx context.Context, w http.ResponseWriter, token string) (models.User, bool) {
-	// TODO: сравнить хэши токенов & получить пользователя
 	user, err := hs.sessionRepo.FindUserByToken(ctx, token)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

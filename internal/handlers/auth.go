@@ -14,11 +14,6 @@ import (
 	"gorm.io/gorm"
 )
 
-//TODO `POST /api/auth/register`; ✅
-//TODO `POST /api/auth/login`; ✅
-//TODO `GET /api/auth/me`. ✅
-//TODO `POST /api/auth/logout`; ✅
-
 type authRequest struct {
     Email    	string `json:"email" validate:"required,email"`
     Password 	string `json:"password" validate:"required,min=6,max=25,password"`
@@ -50,7 +45,7 @@ func (hs *HandlerService) createSessionAndRespond(ctx context.Context, w http.Re
 		log.Printf("failed to create record: %s", err.Error())
 		return
 	}
-	// TODO: выдача токена
+
 	hs.writeResponse(w, authResponse{
 		Token: token,
 		User: userResponse{
@@ -61,7 +56,6 @@ func (hs *HandlerService) createSessionAndRespond(ctx context.Context, w http.Re
 	})
 }
 
-// POST /api/auth/register
 func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 	authReq, ok := readAuthRequest(w, r)
 	if !ok {
@@ -75,7 +69,7 @@ func (hs *HandlerService) Register(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
-	// TODO: создание
+	
 	_, err := hs.userRepo.Create(ctx, authReq.Email, authReq.Password)
 	if err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
@@ -97,7 +91,6 @@ func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5 * time.Second)
 	defer cancel()
 
-	//TODO: поиск пользователя
 	invalidCredMsg := "invalid credentials"
 	user, err := hs.userRepo.GetUser(ctx, authReq.Email)
 	if err != nil {
@@ -109,7 +102,7 @@ func (hs *HandlerService) Login(w http.ResponseWriter, r *http.Request) {
 		log.Printf("failed to fetch record: %s", err.Error())
 		return
 	}
-	// TODO: сравнение пароля
+
 	isEqual, err := utils.ComparePasswordHash(authReq.Password, user.Password)
 	if err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
