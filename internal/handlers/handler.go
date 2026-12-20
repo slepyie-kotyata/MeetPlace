@@ -7,6 +7,7 @@ import (
 	"log"
 	"meet_place/internal/models"
 	"meet_place/internal/repository"
+	"meet_place/internal/service"
 	"meet_place/internal/ws"
 	"net/http"
 	"strings"
@@ -18,13 +19,20 @@ type HandlerService struct {
 	userRepo    *repository.UserRepository
 	sessionRepo *repository.SessionRepository
 	wsManager   *ws.Manager
+	turnService *service.TURNService
 }
 
-func NewHandlerService(userRepo *repository.UserRepository, sessionRepo *repository.SessionRepository, wsManager *ws.Manager) *HandlerService {
+func NewHandlerService(
+	userRepo *repository.UserRepository, 
+	sessionRepo *repository.SessionRepository, 
+	wsManager *ws.Manager,
+	turnService *service.TURNService,
+) *HandlerService {
 	return &HandlerService{
 		userRepo:    userRepo,
 		sessionRepo: sessionRepo,
 		wsManager:   wsManager,
+		turnService: turnService,
 	}
 }
 

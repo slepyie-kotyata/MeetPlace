@@ -8,6 +8,7 @@ import (
 	"meet_place/internal/handlers"
 	"meet_place/internal/repository"
 	"meet_place/internal/routes"
+	"meet_place/internal/service"
 	"meet_place/internal/ws"
 	"net/http"
 	"os/signal"
@@ -24,12 +25,18 @@ func main() {
 	sessionRepo := repository.NewSessionRepository(db)
 
 	wsManager := ws.NewManager()
-	handlerService := handlers.NewHandlerService(userRepo, sessionRepo, wsManager)
+	turnService, err := service.CreateTURNService()
+	if err != nil {
+		log.Fatal(err.Error())
+	}
+	
+	handlerService := handlers.NewHandlerService(userRepo, sessionRepo, wsManager, turnService)
 
 	mux := http.NewServeMux()
 	routes.RegisterAuthRoutes(mux, handlerService)
 	routes.RegisterWsRoute(mux, handlerService)
 	routes.RegisterRoomRoute(mux, handlerService)
+	routes.RegisterTurnRoute(mux, handlerService)
 
 	server := &http.Server{Addr: ":8000", Handler: mux}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
