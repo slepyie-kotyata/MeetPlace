@@ -12,8 +12,7 @@ Rectangle {
     signal logoutRequested()
     signal backRequested()
 
-    height: 700
-    width: 900
+    anchors.fill: parent
 
     border.color: settingsProfile.currentTokens.colors.borderColor
     border.width: 1
@@ -23,14 +22,20 @@ Rectangle {
 
     LeftNav {
         id: leftNav
+
+        width: Math.min(255, Math.max(180, settingsProfile.width * 0.32))
+
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
+
         isDarkMode: settingsProfile.isDarkMode
         currentTab: "profile"
+
         onTabSelected: function(tab) {
             settingsProfile.tabSelected(tab)
         }
+
         onBackRequested: settingsProfile.backRequested()
     }
 
@@ -54,16 +59,24 @@ Rectangle {
     MainButton_Light {
         id: mainButton_Exit
 
-        x: 278
-        y: 170
+        anchors.left: emailTextField.left
+        anchors.top: emailTextField.bottom
+        anchors.topMargin: 20
 
         width: 177
+        height: 41
+
+        mainButton_LightWidth: width
+        mainButton_LightHeight: height
+
+        labelX: 24
+        labelY: 12.5
+        labelWidth: 129
 
         isDarkMode: settingsProfile.isDarkMode
         mainButton_LightColor: settingsProfile.currentTokens.colors.primaryColor
         labelText: qsTr("Выйти из аккаунта")
         labelColor: settingsProfile.currentTokens.colors.textColor
-        labelWidth: 129
 
         Rectangle {
             anchors.fill: parent
@@ -79,11 +92,13 @@ Rectangle {
     ControlsTextField {
             id: nameTextField
 
-            x: 277
-            y: 61
+            anchors.left: leftNav.right
+            anchors.leftMargin: 22
+            anchors.top: setHeader.bottom
+            anchors.topMargin: 18
 
-            height: 39.02
-            width: 219.47
+            width: Math.min(300, settingsProfile.width - leftNav.width - 46)
+            height: 39
 
             enabled: false
 
@@ -97,11 +112,12 @@ Rectangle {
     ControlsTextField {
         id: emailTextField
 
-        x: 277
-        y: 110.99
+        anchors.left: nameTextField.left
+        anchors.top: nameTextField.bottom
+        anchors.topMargin: 10
 
-        height: 39.02
-        width: 219.47
+        width: nameTextField.width
+        height: 39
 
         enabled: false
 
@@ -116,32 +132,28 @@ Rectangle {
         id: setHeader
 
         height: 29
-        width: 105
+        width: 150
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
+        anchors.left: leftNav.right
+        anchors.leftMargin: 22
         anchors.top: parent.top
         anchors.topMargin: 17
 
         color: "transparent"
 
         Text {
-            id: element
-
-            height: 29
-            width: 106
-
-            anchors.left: parent.left
-            anchors.top: parent.top
+            anchors.fill: parent
 
             color: settingsProfile.currentTokens.colors.textColor
             font.family: "Inter"
             font.pixelSize: 24
             font.weight: Font.Normal
+
             horizontalAlignment: Text.AlignLeft
+            verticalAlignment: Text.AlignTop
+
             text: qsTr("Профиль")
             textFormat: Text.PlainText
-            verticalAlignment: Text.AlignTop
         }
     }
 }
