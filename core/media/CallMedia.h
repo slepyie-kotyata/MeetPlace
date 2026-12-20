@@ -22,10 +22,14 @@ class CallMedia : public QObject {
     bool localVideoAvailable() const;
     bool remoteVideoAvailable() const;
     Q_INVOKABLE void attachVideoOutput(bool local, QVideoSink *output);
+    Q_INVOKABLE void attachRemoteVideoOutput(const QString &peerId, QVideoSink *output);
+    Q_INVOKABLE void detachRemoteVideoOutput(const QString &peerId, QVideoSink *output);
+    Q_INVOKABLE bool remoteVideoAvailableForPeer(const QString &peerId) const;
 
   signals:
     void localVideoAvailableChanged();
     void remoteVideoAvailableChanged();
+    void remotePeerVideoAvailableChanged(const QString &peerId, bool available);
     void audioFrameDecoded(const QString &peerId, quint32 timestamp);
 
   private:

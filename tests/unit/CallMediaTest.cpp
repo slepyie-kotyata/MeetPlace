@@ -63,6 +63,54 @@ class SignalingFixture : public QWebSocketServer {
 class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
+    void multipleRemoteVideoOutputs() {
+        SignalingFixture fixture;
+        QVERIFY(fixture.listen(QHostAddress::LocalHost));
+        const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
+        AudioManager audioA, audioB, audioC;
+        LocalCameraManager cameraA, cameraB, cameraC;
+        CallController a(url), b(url), c(url);
+        CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB), mediaC(c, audioC, cameraC);
+        QVideoSink outputB, outputC;
+        mediaA.attachRemoteVideoOutput("b", &outputB);
+        mediaA.attachRemoteVideoOutput("c", &outputC);
+        const auto room = a.newRoomId();
+        a.joinCall(room, "a");
+        QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
+        b.joinCall(room, "b");
+        QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::Connected, 15000);
+        c.joinCall(room, "c");
+        QTRY_COMPARE_WITH_TIMEOUT(a.participants()->rowCount(), 2, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::Connected, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(c.getState(), CallController::Connected, 15000);
+        b.cameraToggleConfirmed(true);
+        c.cameraToggleConfirmed(true);
+        QImage blue(160, 120, QImage::Format_RGBA8888), red(160, 120, QImage::Format_RGBA8888);
+        blue.fill(Qt::blue);
+        red.fill(Qt::red);
+        for (int i = 0; i < 100 && (!outputB.videoFrame().isValid() || !outputC.videoFrame().isValid()); ++i) {
+            emit cameraB.videoFrameAvailable(QVideoFrame(blue));
+            emit cameraC.videoFrameAvailable(QVideoFrame(red));
+            QTest::qWait(35);
+        }
+        QVERIFY(outputB.videoFrame().isValid());
+        QVERIFY(outputC.videoFrame().isValid());
+        const QColor bColor = outputB.videoFrame().toImage().pixelColor(80, 60);
+        const QColor cColor = outputC.videoFrame().toImage().pixelColor(80, 60);
+        QVERIFY(bColor.blue() > bColor.red());
+        QVERIFY(cColor.red() > cColor.blue());
+        b.cameraToggleConfirmed(false);
+        QTRY_VERIFY(!mediaA.remoteVideoAvailableForPeer("b"));
+        QVERIFY(!outputB.videoFrame().isValid());
+        QVERIFY(mediaA.remoteVideoAvailableForPeer("c"));
+        QVERIFY(outputC.videoFrame().isValid());
+        b.leaveCall();
+        QTRY_COMPARE_WITH_TIMEOUT(a.participants()->rowCount(), 1, 10000);
+        QVERIFY(mediaA.remoteVideoAvailableForPeer("c"));
+        c.leaveCall();
+        a.leaveCall();
+    }
+
     void callsAndRejoin_data() {
         QTest::addColumn<bool>("relayOnly");
         QTest::newRow("direct") << false;

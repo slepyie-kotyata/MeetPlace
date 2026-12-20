@@ -20,15 +20,16 @@ Rectangle {
 
     color: currentTokens.colors.backgroundColor
 
-    readonly property int participantCount: 1 + Math.min(1, remoteParticipants.count)
-    readonly property QtObject remoteParticipant: remoteParticipants.count ? remoteParticipants.objectAt(0) : null
+    readonly property int participantCount: 1 + remoteParticipants.count
 
     Instantiator {
         id: remoteParticipants
         model: Call.participants
         delegate: QtObject {
+            required property string peerId
             required property string name
             required property bool isMicOn
+            required property bool isCameraOn
         }
     }
 
@@ -347,13 +348,47 @@ Rectangle {
                                     + index
 
                                 readonly property bool isLocal: participantIndex === 0
+                                readonly property QtObject remoteParticipant: !isLocal && participantIndex <= remoteParticipants.count
+                                    ? remoteParticipants.objectAt(participantIndex - 1) : null
+                                readonly property string remoteId: remoteParticipant ? remoteParticipant.peerId : ""
+                                property string attachedRemoteId: ""
+                                property bool remoteVideoAvailable: false
+                                function updateVideoOutput() {
+                                    if (attachedRemoteId !== "")
+                                        CallMedia.detachRemoteVideoOutput(attachedRemoteId, videoSink)
+                                    attachedRemoteId = remoteId
+                                    remoteVideoAvailable = remoteId !== "" && CallMedia.remoteVideoAvailableForPeer(remoteId)
+                                    if (remoteId !== "")
+                                        CallMedia.attachRemoteVideoOutput(remoteId, videoSink)
+                                }
+                                onRemoteIdChanged: updateVideoOutput()
+                                onIsLocalChanged: {
+                                    if (isLocal)
+                                        CallMedia.attachVideoOutput(true, videoSink)
+                                }
                                 isDarkMode: videoCallScreen.isDarkMode
-                                userName: isLocal ? qsTr("Вы") : (videoCallScreen.remoteParticipant?.name || qsTr("Собеседник"))
-                                microphoneMuted: isLocal ? !Call.micEnabled : !videoCallScreen.remoteParticipant?.isMicOn
-                                videoVisible: isLocal ? CallMedia.localVideoAvailable : CallMedia.remoteVideoAvailable
+                                userName: isLocal ? qsTr("Вы") : (remoteParticipant?.name || qsTr("Собеседник"))
+                                microphoneMuted: isLocal ? !Call.micEnabled : !remoteParticipant?.isMicOn
+                                videoVisible: isLocal ? CallMedia.localVideoAvailable : remoteVideoAvailable
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight
-                                Component.onCompleted: CallMedia.attachVideoOutput(isLocal, videoSink)
+                                Component.onCompleted: {
+                                    if (isLocal)
+                                        CallMedia.attachVideoOutput(true, videoSink)
+                                    else
+                                        updateVideoOutput()
+                                }
+                                Component.onDestruction: {
+                                    if (attachedRemoteId !== "")
+                                        CallMedia.detachRemoteVideoOutput(attachedRemoteId, videoSink)
+                                }
+                                Connections {
+                                    target: CallMedia
+                                    function onRemotePeerVideoAvailableChanged(peerId, available) {
+                                        if (peerId === participantCard.remoteId)
+                                            participantCard.remoteVideoAvailable = available
+                                    }
+                                }
                             }
                         }
                     }
