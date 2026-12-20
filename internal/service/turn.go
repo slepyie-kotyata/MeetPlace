@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -23,14 +24,25 @@ type TURNConfig struct {
 }
 
 func CreateTURNService() (*TURNService, error) {
-	err := errors.New("environment variables not set")
 	url, exists1 := os.LookupEnv(TurnUrl)
-	ttl, exists2 := os.LookupEnv(TurnCredentialTTL)
-	secret, exists3 := os.LookupEnv(TurnSharedSecret)
-
-	if !exists1 || !exists2 || !exists3 {
-		return nil, err
-	}
+    ttl, exists2 := os.LookupEnv(TurnCredentialTTL)
+    secret, exists3 := os.LookupEnv(TurnSharedSecret)
+	
+    var missing []string
+	
+    if !exists1 {
+        missing = append(missing, TurnUrl)
+    }
+    if !exists2 {
+        missing = append(missing, TurnCredentialTTL)
+    }
+    if !exists3 {
+        missing = append(missing, TurnSharedSecret)
+    }
+	
+    if len(missing) > 0 {
+        return nil, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))
+    }
 
 	credentialTTL, err := time.ParseDuration(ttl)
     if err != nil {
