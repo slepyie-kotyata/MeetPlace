@@ -54,10 +54,13 @@ class AuthServer : public QTcpServer {
             qFatal("Unable to start auth test server");
     }
 
-    static QByteArray profile() { return R"({"id":"123","email":"a@example.com","username":"Alice"})"; }
+    static QByteArray profile() {
+        return R"({"id":"123","email":"a@example.com","username":"Alice"})";
+    }
     static void respond(QTcpSocket *socket, int status, const QByteArray &body) {
-        const QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " Test\r\nContent-Length: " +
-                                    QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+        const QByteArray response = "HTTP/1.1 " + QByteArray::number(status) +
+                                    " Test\r\nContent-Length: " + QByteArray::number(body.size()) +
+                                    "\r\nConnection: close\r\n\r\n" + body;
         socket->write(response);
         socket->disconnectFromHost();
     }

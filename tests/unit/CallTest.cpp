@@ -1,17 +1,17 @@
-#include "call/CallController.h"
 #include "auth/AuthClient.h"
+#include "call/CallController.h"
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
-#include <QTest>
-#include <QWebSocketServer>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QUrlQuery>
+#include <QWebSocketServer>
 #include <atomic>
 
 class RoomHttpFixture : public QTcpServer {
@@ -78,8 +78,8 @@ class CallTest : public QObject {
         AuthClient auth({http.url(), 1000, dir.filePath("auth.ini")});
         auth.login("a@example.com", "password");
         QTRY_COMPARE(auth.state(), AuthClient::Authenticated);
-        CallController controller(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(ws.serverPort())),
-                                  &auth, nullptr, http.url("/room"));
+        CallController controller(QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(ws.serverPort())), &auth, nullptr,
+                                  http.url("/room"));
         QSignalSpy errors(&controller, &CallController::errorOccurred);
         QSignalSpy connections(&ws, &QWebSocketServer::newConnection);
         controller.createRoom();

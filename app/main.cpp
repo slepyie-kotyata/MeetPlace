@@ -3,8 +3,8 @@
 #include <QQmlContext>
 #include <QtQml/qqml.h>
 
-#include "call/CallController.h"
 #include "auth/AuthClient.h"
+#include "call/CallController.h"
 #include "media/AudioManager.h"
 #include "media/CallMedia.h"
 #include "media/LocalCameraManager.h"
