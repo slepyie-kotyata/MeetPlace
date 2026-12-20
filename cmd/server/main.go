@@ -27,7 +27,8 @@ func main() {
 	wsManager := ws.NewManager()
 	turnService, err := service.CreateTURNService()
 	if err != nil {
-		log.Fatal(err.Error())
+		// log.Fatal(err.Error())
+		log.Println(err.Error())
 	}
 	
 	handlerService := handlers.NewHandlerService(userRepo, sessionRepo, wsManager, turnService)
