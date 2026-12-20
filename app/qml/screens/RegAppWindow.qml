@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -38,6 +39,19 @@ Rectangle {
     property bool passwordLeftField: false
     property bool repeatLeftField: false
     property bool submitted: false
+    property string registrationError: ""
+
+    onEmailTextChanged: registrationError = ""
+    onPasswordTextChanged: registrationError = ""
+    onRepeatPasswordTextChanged: registrationError = ""
+
+    Connections {
+        target: Auth
+
+        function onErrorOccurred(code, message) {
+            regAppWindow.registrationError = message
+        }
+    }
 
     readonly property bool showEmailError: !isEmailValid && (submitted || (emailLeftField && emailText.length > 0))
 
@@ -86,6 +100,7 @@ Rectangle {
 
             ControlsTextField {
                 id: emailField
+                readOnly: Auth.busy
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
@@ -130,6 +145,7 @@ Rectangle {
 
             ControlsTextField {
                 id: passwordField
+                readOnly: Auth.busy
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
@@ -215,6 +231,7 @@ Rectangle {
 
             ControlsTextField {
                 id: repeatPasswordField
+                readOnly: Auth.busy
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
@@ -254,6 +271,18 @@ Rectangle {
                       : qsTr("Пароли не совпадают")
             }
 
+            Text {
+                visible: regAppWindow.registrationError.length > 0
+                Layout.fillWidth: true
+
+                color: regAppWindow.dangerColor
+                font.family: "Inter"
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+                text: regAppWindow.registrationError
+                textFormat: Text.PlainText
+            }
+
             MainButton_Light {
                 id: loginButton
 
@@ -269,8 +298,10 @@ Rectangle {
                 mainButton_LightWidth: width
                 mainButton_LightColor: currentTokens.colors.primaryColor
                 labelColor: currentTokens.colors.textColor
+                enabled: !Auth.busy
 
                 onClicked: {
+                    regAppWindow.registrationError = ""
                     regAppWindow.submitted = true
                     if (regAppWindow.isEmailValid && regAppWindow.isPasswordValid && regAppWindow.isRepeatPasswordValid) {
                         regAppWindow.registrationCompleted(regAppWindow.emailText, regAppWindow.passwordText)
@@ -294,6 +325,7 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
+                    enabled: !Auth.busy
 
                     onClicked: regAppWindow.loginPageRequested()
                 }

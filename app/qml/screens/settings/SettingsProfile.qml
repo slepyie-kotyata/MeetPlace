@@ -1,4 +1,5 @@
 import QtQuick
+import MeetPlace.Core 1.0
 import "../../components"
 import "../../theme/DesignTokens" as Tokens
 
@@ -103,6 +104,7 @@ Rectangle {
             enabled: false
 
             placeholder: qsTr("Имя пользователя")
+            text: Auth.username
             textFontNodeFontPixelSize: 14
             textFontNodeHeight: 18
             textFontNodeWidth: 134
@@ -122,6 +124,7 @@ Rectangle {
         enabled: false
 
         placeholder: qsTr("Почта пользователя")
+        text: Auth.email
         textFontNodeFontPixelSize: 14
         textFontNodeHeight: 18
         textFontNodeWidth: 147

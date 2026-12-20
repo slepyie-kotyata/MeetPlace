@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import MeetPlace.Core 1.0
 import "../components"
 import "../theme/DesignTokens" as Tokens
 
@@ -12,19 +13,22 @@ Rectangle {
 
     property bool isDarkMode: false
 
-    property string demoEmail: "user@example.com"
-    property string demoPassword: "Password1!"
-
     readonly property var currentTokens: authAppWindow.isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
     readonly property color dangerColor: currentTokens.colors.dangerColor
 
-    readonly property string enteredEmail: emailField.text.trim().toLowerCase()
+    readonly property string enteredEmail: emailField.text.trim()
     readonly property string enteredPassword: passwordField.text
 
-    readonly property bool isCredentialsValid: enteredEmail === authAppWindow.demoEmail.toLowerCase()
-                                               && enteredPassword === authAppWindow.demoPassword
+    property string authError: ""
+    readonly property bool showAuthError: authError.length > 0
 
-    property bool showAuthError: false
+    Connections {
+        target: Auth
+
+        function onErrorOccurred(code, message) {
+            authAppWindow.authError = message
+        }
+    }
 
     anchors.fill: parent
     clip: true
@@ -90,7 +94,8 @@ Rectangle {
                 textFontNodeWidth: 42
                 textFontNodeY: 16
 
-                onTextChanged: authAppWindow.showAuthError = false
+                readOnly: Auth.busy
+                onTextChanged: authAppWindow.authError = ""
             }
 
             ControlsTextField {
@@ -116,7 +121,8 @@ Rectangle {
                 textFontNodeWidth: 52
                 textFontNodeY: 16
 
-                onTextChanged: authAppWindow.showAuthError = false
+                readOnly: Auth.busy
+                onTextChanged: authAppWindow.authError = ""
             }
 
             Text {
@@ -129,7 +135,8 @@ Rectangle {
                 font.family: "Inter"
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
-                text: qsTr("Неверная почта или пароль")
+                text: authAppWindow.authError
+                textFormat: Text.PlainText
             }
 
             MainButton_Light {
@@ -147,14 +154,15 @@ Rectangle {
                 mainButton_LightWidth: width
                 mainButton_LightColor: currentTokens.colors.primaryColor
                 labelColor: currentTokens.colors.textColor
+                enabled: !Auth.busy
 
                 onClicked: {
-                    if (authAppWindow.isCredentialsValid) {
-                        authAppWindow.showAuthError = false
-                        authAppWindow.loginRequested()
-                    } else {
-                        authAppWindow.showAuthError = true
+                    if (!authAppWindow.enteredEmail || !authAppWindow.enteredPassword) {
+                        authAppWindow.authError = qsTr("Введите почту и пароль")
+                        return
                     }
+                    authAppWindow.authError = ""
+                    authAppWindow.loginRequested()
                 }
             }
 
@@ -174,6 +182,7 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
+                    enabled: !Auth.busy
 
                     onClicked: authAppWindow.registrationPageRequested()
                 }
