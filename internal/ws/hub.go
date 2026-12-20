@@ -33,7 +33,7 @@ func (h *Hub) CreateRoom(roomId string) error {
 	if _, ok := h.Rooms[roomId]; ok {
 		return ErrRoomAlreadyExists
 	}
-	h.Rooms[roomId] = make(map[string]*Peer, 4)
+	h.Rooms[roomId] = make(map[string]*Peer)
 	return nil
 }
 
@@ -93,9 +93,6 @@ func (h *Hub) Add(roomId string, peer *Peer) ([]PeerInfo, error) {
 	}
 	if _, exists := peers[peer.id]; exists {
 		return nil, ErrPeerAlreadyInRoom
-	}
-	if len(peers) == 4 {
-		return nil, ErrRoomFull
 	}
 
 	others := make([]PeerInfo, 0, len(peers))
