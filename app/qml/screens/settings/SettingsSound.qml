@@ -49,8 +49,8 @@ Rectangle {
     ControlsSlider {
         id: outputDeviceVolumeSlider
 
-        anchors.left: inputDeviceSelector.left
-        anchors.top: inputDeviceSelector.bottom
+        anchors.left: outputDeviceSelector.left
+        anchors.top: outputDeviceSelector.bottom
         anchors.topMargin: 22
 
         height: 24.84
@@ -81,7 +81,7 @@ Rectangle {
 
             anchors.left: microphoneTestButton.left
             anchors.top: microphoneTestButton.bottom
-            anchors.topMargin: 12
+            anchors.topMargin: 30
 
             _currentState: Select_Field.State_1.State_1_Default
             chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor

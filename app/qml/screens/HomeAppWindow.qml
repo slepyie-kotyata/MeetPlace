@@ -171,23 +171,32 @@ Rectangle {
         id: frame_1
 
         height: parent.height
-        width: 94
+        width: Math.min(94, Math.max(64, parent.width * 0.12))
 
         anchors.right: parent.right
         anchors.top: parent.top
 
         clip: true
-        color: currentTokens.colors.panelColor
+        color: currentTokens.colors.primaryColor
 
         visible: !homeAppWindow.isMeetingOpen
 
+        Rectangle {
+            anchors.fill: parent
+            color: currentTokens.colors.panelColor
+            opacity: 0.50
+            z: 1
+        }
+
         ControlsButton {
             id: controlsButton
-            x: 27
             y: 24
+            z: 2
 
             width: 40
             height: 40
+
+            anchors.horizontalCenter: parent.horizontalCenter
 
             isDarkMode: homeAppWindow.isDarkMode
             buttonColor: homeAppWindow.currentTokens.colors.primaryColor
@@ -197,11 +206,13 @@ Rectangle {
 
         ControlsButton {
             id: controlsButton_1
-            x: 27
             y: 84
+            z: 2
 
             width: 40
             height: 40
+
+            anchors.horizontalCenter: parent.horizontalCenter
 
             isDarkMode: homeAppWindow.isDarkMode
             buttonColor: homeAppWindow.currentTokens.colors.primaryColor
