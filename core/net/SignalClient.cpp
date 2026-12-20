@@ -1,6 +1,7 @@
 #include "SignalClient.h"
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QNetworkRequest>
 #include <QObject>
 #include <qlogging.h>
 
@@ -16,8 +17,10 @@ SignalClient::SignalClient(QObject *parent) : QObject(parent) {
     connect(&p_webSocket, &QWebSocket::textMessageReceived, this, &SignalClient::onMessageReceived);
 };
 
-void SignalClient::connectToServer(const QUrl &url) {
-    p_webSocket.open(url);
+void SignalClient::connectToServer(const QUrl &url, const QString &token) {
+    QNetworkRequest request(url);
+    request.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + token.toUtf8());
+    p_webSocket.open(request);
 };
 
 void SignalClient::disconnectFromServer() {

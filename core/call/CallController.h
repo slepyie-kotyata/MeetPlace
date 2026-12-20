@@ -5,11 +5,15 @@
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QUrl>
 #include <qobject.h>
 #include <qtmetamacros.h>
 
+class AuthClient;
+class QNetworkAccessManager;
+class QNetworkReply;
 class CallController : public QObject {
     Q_OBJECT
   public:
@@ -36,8 +40,9 @@ class CallController : public QObject {
     void roomJoinedChanged(bool joined);
 
   public:
-    CallController(QObject *parent = nullptr);
-    CallController(const QUrl &signalingUrl, QObject *parent = nullptr);
+    CallController(AuthClient *authClient, QObject *parent = nullptr);
+    CallController(const QUrl &signalingUrl, AuthClient *authClient, QObject *parent = nullptr,
+                   const QUrl &roomUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru/room")));
     ConnState getState() const;
     bool isMicEnabled() const;
     bool isCameraEnabled() const;
@@ -47,14 +52,13 @@ class CallController : public QObject {
     QAbstractItemModel *participants() const {
         return peerModel;
     }
-    Q_INVOKABLE QString newRoomId() const;
+    Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
     PeerManager *getPeerManager() const {
         return peerManager;
     }
     Q_INVOKABLE void toggleMic();
     Q_INVOKABLE void toggleCamera();
-    Q_INVOKABLE void joinCall(const QString &roomId, const QString &peerId);
     Q_INVOKABLE void leaveCall();
   public slots:
     void micToggleConfirmed(bool enable);
@@ -74,17 +78,21 @@ class CallController : public QObject {
   private:
     QString id;
     QString currentRoomId;
+    QString pendingJoinRoomId;
     QUrl signalingUrl;
+    QUrl roomUrl;
     ConnState connState;
     bool micEnabled;
     bool cameraEnabled;
     SignalClient *sigClient;
     PeerManager *peerManager;
     PeerModel *peerModel;
+    QNetworkAccessManager *networkManager;
+    QPointer<QNetworkReply> createRoomReply;
+    QPointer<AuthClient> authClient;
     QHash<QString, QString> peerStates;
     bool intentionalLeave = false;
     bool roomJoined = false;
-    QString pendingRoomId, pendingPeerId;
 
     // контроллеры
     void handleJoined(const QJsonObject &message);
