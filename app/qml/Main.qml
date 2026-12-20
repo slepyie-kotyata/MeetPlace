@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import MeetPlace.Core 1.0
 import "screens"
 
 ApplicationWindow {
@@ -15,6 +16,27 @@ ApplicationWindow {
     property bool isDarkMode: false
     property string previousScreen: "screens/HomeAppWindow.qml"
     property bool returnToMeeting: false
+
+    readonly property url loginScreen: Qt.resolvedUrl("screens/AuthAppWindow.qml")
+    readonly property url registrationScreen: Qt.resolvedUrl("screens/RegAppWindow.qml")
+
+    Component.onCompleted: Auth.restoreSession()
+
+    Connections {
+        target: Auth
+
+        function onStateChanged() {
+            if (Auth.authenticated) {
+                screenLoader.source = "screens/HomeAppWindow.qml"
+            } else if (Auth.state === Auth.SignedOut &&
+                       String(screenLoader.source) !== String(window.loginScreen) &&
+                       String(screenLoader.source) !== String(window.registrationScreen)) {
+                window.previousScreen = "screens/HomeAppWindow.qml"
+                window.returnToMeeting = false
+                screenLoader.source = window.loginScreen
+            }
+        }
+    }
 
     function openSettingsTab(tab) {
         const current = String(screenLoader.source)
@@ -35,7 +57,8 @@ ApplicationWindow {
     Loader {
         id: screenLoader
         anchors.fill: parent
-        source: "screens/AuthAppWindow.qml"
+        source: window.loginScreen
+        enabled: Auth.state !== Auth.LoggingOut
 
         onItemChanged: {
             if (!item) return
@@ -45,42 +68,32 @@ ApplicationWindow {
             }
 
             if (item.registrationCompleted) {
-                            item.registrationCompleted.connect(function(email, password) {
-                                screenLoader.setSource("screens/AuthAppWindow.qml", {
-                                    "demoEmail": email,
-                                    "demoPassword": password,
-                                    "isDarkMode": item.isDarkMode
-                                })
-                            })
-                        }
+                item.registrationCompleted.connect(function(email, password) {
+                    Auth.registerUser(email, password)
+                })
+            }
 
             if (item.loginPageRequested) {
                 item.loginPageRequested.connect(function() {
-                    screenLoader.setSource("screens/AuthAppWindow.qml", {
-                        "isDarkMode": item.isDarkMode
-                    })
+                    screenLoader.source = window.loginScreen
                 })
             }
 
             if (item.registrationPageRequested) {
                 item.registrationPageRequested.connect(function() {
-                    screenLoader.setSource("screens/RegAppWindow.qml", {
-                        "isDarkMode": item.isDarkMode
-                    })
+                    screenLoader.source = window.registrationScreen
                 })
             }
 
             if (item.logoutRequested) {
                 item.logoutRequested.connect(function() {
-                    screenLoader.setSource("screens/AuthAppWindow.qml", {
-                        "isDarkMode": item.isDarkMode
-                    })
+                    Auth.logout()
                 })
             }
 
             if (item.loginRequested) {
                 item.loginRequested.connect(function() {
-                    screenLoader.source = "screens/HomeAppWindow.qml"
+                    Auth.login(item.enteredEmail, item.enteredPassword)
                 })
             }
             if (item.openSettingsRequested) {

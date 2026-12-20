@@ -11,6 +11,9 @@
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("Enjine"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("enjine.ru"));
+    QCoreApplication::setApplicationName(QStringLiteral("MeetPlace"));
 
     LocalCameraManager cameraManager;
     qmlRegisterSingletonInstance("MeetPlace.Core", 1, 0, "LocalCameraManager", &cameraManager);
@@ -21,6 +24,7 @@ int main(int argc, char *argv[]) {
     AuthClient::Configuration authConfig;
     authConfig.baseUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru"));
     AuthClient auth(authConfig);
+    qmlRegisterSingletonInstance("MeetPlace.Core", 1, 0, "Auth", &auth);
     CallController call{QUrl(signaling), &auth};
     rtc::Configuration ice;
     ice.iceServers.emplace_back("stun:stun.l.google.com:19302");
