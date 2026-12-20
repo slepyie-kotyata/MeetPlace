@@ -8,6 +8,8 @@ Rectangle {
 
     signal loginRequested()
 
+    signal registrationPageRequested()
+
     property bool isDarkMode: false
 
     property string demoEmail: "user@example.com"
@@ -149,6 +151,27 @@ Rectangle {
                     } else {
                         authAppWindow.showAuthError = true
                     }
+                }
+            }
+
+            Text {
+                id: registrationLink
+
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+
+                text: qsTr("Нет аккаунта? Зарегистрироваться")
+                color: currentTokens.colors.primaryColor
+
+                font.family: "Inter"
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignHCenter
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: authAppWindow.registrationPageRequested()
                 }
             }
         }

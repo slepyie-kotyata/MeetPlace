@@ -7,6 +7,7 @@ Rectangle {
     id: regAppWindow
 
     signal registrationCompleted(string email, string password)
+    signal loginPageRequested()
 
     property bool isDarkMode: false
 
@@ -268,6 +269,27 @@ Rectangle {
                     if (regAppWindow.isEmailValid && regAppWindow.isPasswordValid && regAppWindow.isRepeatPasswordValid) {
                         regAppWindow.registrationCompleted(regAppWindow.emailText, regAppWindow.passwordText)
                     }
+                }
+            }
+
+            Text {
+                id: loginLink
+
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+
+                text: qsTr("Уже есть аккаунт? Войти")
+                color: currentTokens.colors.primaryColor
+
+                font.family: "Inter"
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignHCenter
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: regAppWindow.loginPageRequested()
                 }
             }
         }

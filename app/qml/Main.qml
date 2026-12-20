@@ -36,7 +36,7 @@ ApplicationWindow {
     Loader {
         id: screenLoader
         anchors.fill: parent
-        source: "screens/RegAppWindow.qml"
+        source: "screens/AuthAppWindow.qml"
 
         onItemChanged: {
             if (!item) return
@@ -54,6 +54,30 @@ ApplicationWindow {
                                 })
                             })
                         }
+
+            if (item.loginPageRequested) {
+                item.loginPageRequested.connect(function() {
+                    screenLoader.setSource("screens/AuthAppWindow.qml", {
+                        "isDarkMode": item.isDarkMode
+                    })
+                })
+            }
+
+            if (item.registrationPageRequested) {
+                item.registrationPageRequested.connect(function() {
+                    screenLoader.setSource("screens/RegAppWindow.qml", {
+                        "isDarkMode": item.isDarkMode
+                    })
+                })
+            }
+
+            if (item.logoutRequested) {
+                item.logoutRequested.connect(function() {
+                    screenLoader.setSource("screens/AuthAppWindow.qml", {
+                        "isDarkMode": item.isDarkMode
+                    })
+                })
+            }
 
             if (item.loginRequested) {
                 item.loginRequested.connect(function() {
