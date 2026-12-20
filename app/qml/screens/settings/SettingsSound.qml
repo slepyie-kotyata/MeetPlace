@@ -80,8 +80,8 @@ Rectangle {
             width: 265
 
             anchors.left: microphoneTestButton.left
-            anchors.top: microphoneTestButton.bottom
-            anchors.topMargin: 30
+            anchors.top: microphoneStatus.bottom
+            anchors.topMargin: 20
 
             _currentState: Select_Field.State_1.State_1_Default
             chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
@@ -118,13 +118,92 @@ Rectangle {
 
         clip: true
         currentProperty_1: AudioManager.metering ? MicrophoneTestButton.Property_1.Property_1_Active : MicrophoneTestButton.Property_1.Property_1_Default
-        inputLevel: AudioManager.inputLevel
 
         isDarkMode: settingsSound.isDarkMode
         onClicked: {
             settingsSound.mediaError = ""
             if (AudioManager.metering) AudioManager.stopMeter()
             else AudioManager.startMeter()
+        }
+    }
+
+    Column {
+        id: microphoneStatus
+
+        anchors.left: microphoneTestButton.left
+        anchors.top: microphoneTestButton.bottom
+        anchors.topMargin: 8
+
+        width: 265
+        spacing: 8
+
+        Text {
+            width: parent.width
+
+            text: !AudioManager.metering
+                  ? qsTr("Проверка не запущена")
+                  : AudioManager.inputLevel > 0.02
+                    ? qsTr("Микрофон работает")
+                    : qsTr("Ожидание звука...")
+
+            color: settingsSound.currentTokens.colors.subtextColor
+
+            font.family: "Inter"
+            font.pixelSize: 12
+        }
+
+        Rectangle {
+            id: microphoneMeter
+
+            width: parent.width
+            height: 8
+
+            radius: 4
+            clip: true
+
+            color: settingsSound.currentTokens.colors.borderColor
+
+            Rectangle {
+                width: microphoneMeter.width *
+                       Math.max(0, Math.min(1, AudioManager.inputLevel))
+
+                height: parent.height
+                radius: 4
+
+                color: AudioManager.inputLevel > 0.02
+                       ? settingsSound.currentTokens.colors.primaryColor
+                       : settingsSound.currentTokens.colors.subtextColor
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: 100
+                    }
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
+
+            text: qsTr("Уровень сигнала")
+            color: settingsSound.currentTokens.colors.subtextColor
+
+            font.family: "Inter"
+            font.pixelSize: 11
+        }
+
+        Text {
+            width: parent.width
+
+            text: settingsSound.mediaError
+            visible: text.length > 0
+
+            color: settingsSound.currentTokens.colors.dangerColor
+
+            font.family: "Inter"
+            font.pixelSize: 12
+
+            wrapMode: Text.Wrap
         }
     }
 
