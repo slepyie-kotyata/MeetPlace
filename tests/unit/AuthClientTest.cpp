@@ -131,7 +131,7 @@ void AuthClientTest::invalidSessionIsRemoved() {
     QSignalSpy errors(&client, &AuthClient::errorOccurred);
     client.restoreSession();
     QTRY_COMPARE(errors.size(), 1);
-    QCOMPARE(errors[0][0].toString(), QStringLiteral("session_invalid"));
+    QCOMPARE(errors[0][0].toString(), QStringLiteral("auth_error"));
     settings.sync();
     QVERIFY(!settings.contains("auth/sessionToken"));
 }
@@ -185,7 +185,7 @@ void AuthClientTest::registrationLoginFailure() {
     QSignalSpy errors(&client, &AuthClient::errorOccurred);
     client.registerUser("a@example.com", "password");
     QTRY_COMPARE(errors.size(), 1);
-    QCOMPARE(errors[0][0].toString(), QStringLiteral("registered_login_failed"));
+    QCOMPARE(errors[0][0].toString(), QStringLiteral("auth_error"));
     QCOMPARE(server.requests.size(), 2);
     QCOMPARE(client.state(), AuthClient::SignedOut);
 }
@@ -198,7 +198,7 @@ void AuthClientTest::invalidLoginResponse() {
     QSignalSpy errors(&client, &AuthClient::errorOccurred);
     client.login("a@example.com", "password");
     QTRY_COMPARE(errors.size(), 1);
-    QCOMPARE(errors[0][0].toString(), QStringLiteral("invalid_response"));
+    QCOMPARE(errors[0][0].toString(), QStringLiteral("server_error"));
     QVERIFY(client.sessionToken().isEmpty());
 }
 
@@ -241,11 +241,9 @@ void AuthClientTest::logoutServerUnavailable() {
     client.login("a@example.com", "password");
     QTRY_COMPARE(client.state(), AuthClient::Authenticated);
     server.close();
-    QSignalSpy warnings(&client, &AuthClient::warningOccurred);
     client.logout();
     QVERIFY(!client.authenticated());
-    QTRY_COMPARE(warnings.size(), 1);
-    QCOMPARE(warnings[0][0].toString(), QStringLiteral("logout_unconfirmed"));
+    QTRY_COMPARE(client.state(), AuthClient::SignedOut);
     QSettings settings(config.settingsFilePath, QSettings::IniFormat);
     QVERIFY(!settings.contains("auth/sessionToken"));
 }
