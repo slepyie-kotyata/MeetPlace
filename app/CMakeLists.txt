@@ -44,8 +44,8 @@ qt_add_qml_module(appMeetPlace
         qml/components/LeftNav.qml
         qml/components/Select_Field.qml
         qml/components/CameraPreview.qml
-        qml/components/Edit_2.qml
-        qml/components/Edit_3.qml
+
+
         qml/components/Chat.qml
         qml/components/Chat_Box.qml
         qml/components/Room_members.qml

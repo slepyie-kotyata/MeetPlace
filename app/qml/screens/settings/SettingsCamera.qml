@@ -10,6 +10,7 @@ Rectangle {
     property bool isDarkMode: false
     property string mediaError: ""
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
+    readonly property int contentLeft: leftNav.width + 22
 
     signal tabSelected(string tab)
     signal backRequested()
@@ -28,9 +29,6 @@ Rectangle {
         function onMediaErrorOccurred(code, message) { settingsCamera.mediaError = message }
     }
 
-    height: 700
-    width: 900
-
     border.color: settingsCamera.currentTokens.colors.borderColor
     border.width: 1
     clip: true
@@ -38,17 +36,23 @@ Rectangle {
     radius: 12
 
     LeftNav {
-        id: leftNav
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        isDarkMode: settingsCamera.isDarkMode
-        currentTab: "camera"
-        onTabSelected: function(tab) {
-            settingsCamera.tabSelected(tab)
-        }
-        onBackRequested: settingsCamera.backRequested()
-    }
+           id: leftNav
+
+           width: Math.min(255, Math.max(180, settingsCamera.width * 0.32))
+
+           anchors.left: parent.left
+           anchors.top: parent.top
+           anchors.bottom: parent.bottom
+
+           isDarkMode: settingsCamera.isDarkMode
+           currentTab: "camera"
+
+           onTabSelected: function(tab) {
+               settingsCamera.tabSelected(tab)
+           }
+
+           onBackRequested: settingsCamera.backRequested()
+       }
 
     ThemeSwitch {
         id: themeSwitch
@@ -70,10 +74,9 @@ Rectangle {
     CameraPreview {
         id: cameraPreview
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
-        anchors.top: parent.top
-        anchors.topMargin: 186
+        anchors.left: previewHeader.left
+        anchors.top: previewHeader.bottom
+        anchors.topMargin: 12
 
         clip: true
         isDarkMode: settingsCamera.isDarkMode
@@ -94,10 +97,10 @@ Rectangle {
 
         width: 265
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
-        anchors.top: parent.top
-        anchors.topMargin: 62
+        anchors.left: leftNav.right
+        anchors.leftMargin: 22
+        anchors.top: setHeader.bottom
+        anchors.topMargin: 16
 
         _currentState: Select_Field.State_1.State_1_Default
         chevron_downIcon_ShapePath0StrokeColor: settingsCamera.currentTokens.colors.textColor
@@ -129,28 +132,26 @@ Rectangle {
     }
 
     Text {
-        id: element
+            id: previewHeader
 
-        height: 22
-        width: 266
+            height: 22
+            width: 266
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
-        anchors.top: parent.top
-        anchors.topMargin: 148
+            anchors.left: cameraDeviceSelector.left
+            anchors.top: cameraDeviceSelector.bottom
+            anchors.topMargin: 24
 
-        color: settingsCamera.currentTokens.colors.textColor
-        font.family: "Inter"
-        font.pixelSize: 16
-        font.weight: Font.Normal
-        horizontalAlignment: Text.AlignLeft
-        lineHeight: 22.40
-        lineHeightMode: Text.FixedHeight
-        text: qsTr("Предпросмотр")
-        textFormat: Text.PlainText
-        verticalAlignment: Text.AlignTop
-        wrapMode: Text.Wrap
-    }
+            color: settingsCamera.currentTokens.colors.textColor
+            font.family: "Inter"
+            font.pixelSize: 16
+            font.weight: Font.Normal
+
+            horizontalAlignment: Text.AlignLeft
+            text: qsTr("Предпросмотр")
+            textFormat: Text.PlainText
+            verticalAlignment: Text.AlignTop
+            wrapMode: Text.Wrap
+        }
 
     Rectangle {
         id: setHeader
@@ -158,21 +159,15 @@ Rectangle {
         height: 29
         width: 90
 
-        anchors.left: parent.left
-        anchors.leftMargin: 278
+        anchors.left: leftNav.right
+        anchors.leftMargin: 22
         anchors.top: parent.top
         anchors.topMargin: 17
 
         color: "transparent"
 
         Text {
-            id: element_1
-
-            height: 29
-            width: 91
-
-            anchors.left: parent.left
-            anchors.top: parent.top
+            anchors.fill: parent
 
             color: settingsCamera.currentTokens.colors.textColor
             font.family: "Inter"

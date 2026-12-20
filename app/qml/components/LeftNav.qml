@@ -18,8 +18,9 @@ Rectangle {
             { key: "camera", title: qsTr("Камера") }
         ]
 
-    width: 255
-    height: 700
+    width: Math.min(255, Math.max(180, parent ? parent.width * 0.32 : 255))
+    height: parent ? parent.height : 700
+
     radius: 12
     clip: true
 
@@ -61,7 +62,7 @@ Rectangle {
         id: titleText
 
         height: 29
-        width: 129
+        width: Math.max(80, parent.width - backButton.width - 36)
 
         anchors.left: backButton.right
         anchors.leftMargin: 8
@@ -71,6 +72,7 @@ Rectangle {
         color: leftNav.currentTokens.colors.textColor
         font.family: "Inter"
         font.pixelSize: 24
+        elide: Text.ElideRight
         font.weight: Font.Normal
         horizontalAlignment: Text.AlignLeft
         text: qsTr("Настройки")
@@ -79,40 +81,45 @@ Rectangle {
     }
 
     Column {
-            id: tabsColumn
+        id: tabsColumn
 
-            x: 12
-            y: 62
-            width: 231
-            spacing: 10
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.top: parent.top
+        anchors.topMargin: 62
 
-            Repeater {
-                model: leftNav.navItems
+        spacing: 10
 
-                delegate: MainButton_Light {
-                    width: tabsColumn.width
-                    isDarkMode: leftNav.isDarkMode
-                    labelText: modelData.title
-                    labelColor: leftNav.currentTokens.colors.textColor
-                    labelWidth: 180
-                    mainButton_LightColor: leftNav.currentTokens.colors.primaryColor
+        Repeater {
+            model: leftNav.navItems
 
-                    Rectangle {
-                        anchors.fill: parent
-                        z: -1
-                        radius: 4
-                        color: leftNav.currentTokens.colors.primaryColor
-                        border.width: 1
-                        border.color: leftNav.currentTab === modelData.key
-                            ? leftNav.currentTokens.colors.subtextColor
-                            : leftNav.currentTokens.colors.textColor
-                    }
+            delegate: MainButton_Light {
+                width: tabsColumn.width
 
-                    onClicked: {
-                        leftNav.currentTab = modelData.key
-                        leftNav.tabSelected(modelData.key)
-                    }
+                isDarkMode: leftNav.isDarkMode
+                labelText: modelData.title
+                labelColor: leftNav.currentTokens.colors.textColor
+                labelWidth: Math.min(180, width - 24)
+                mainButton_LightColor: leftNav.currentTokens.colors.primaryColor
+
+                Rectangle {
+                    anchors.fill: parent
+                    z: -1
+                    radius: 4
+                    color: leftNav.currentTokens.colors.primaryColor
+                    border.width: 1
+                    border.color: leftNav.currentTab === modelData.key
+                        ? leftNav.currentTokens.colors.subtextColor
+                        : leftNav.currentTokens.colors.textColor
+                }
+
+                onClicked: {
+                    leftNav.currentTab = modelData.key
+                    leftNav.tabSelected(modelData.key)
                 }
             }
         }
+    }
 }

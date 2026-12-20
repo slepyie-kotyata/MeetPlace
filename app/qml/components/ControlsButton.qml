@@ -55,10 +55,27 @@ T.Button {
 
     contentItem: Item {
         Loader {
+            id: iconLoader
+
             anchors.centerIn: parent
+
             source: controlsButton.iconType === "settings"
                 ? "Icon_Settings.qml"
                 : "Icon_Placeholder.qml"
+
+            onLoaded: {
+                if (item && item.hasOwnProperty("isDarkMode"))
+                    item.isDarkMode = controlsButton.isDarkMode
+            }
+
+            Connections {
+                target: controlsButton
+
+                function onIsDarkModeChanged() {
+                    if (iconLoader.item && iconLoader.item.hasOwnProperty("isDarkMode"))
+                        iconLoader.item.isDarkMode = controlsButton.isDarkMode
+                }
+            }
         }
 
         Image {

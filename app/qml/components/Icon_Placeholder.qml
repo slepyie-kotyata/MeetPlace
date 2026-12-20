@@ -7,7 +7,7 @@ Rectangle {
 
     property bool isDarkMode: false
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
-    property color iconColor: currentTokens.colors.panelColor
+    property color iconColor: currentTokens.colors.textColor
 
     height: 30
     width: 30
