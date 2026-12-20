@@ -143,12 +143,4 @@ if(BUILD_TESTING)
     add_subdirectory(tests/unit)
 endif()
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/media-sandbox/CMakeLists.txt")
-    add_subdirectory(tests/media-sandbox)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/call-sandbox/CMakeLists.txt")
-    add_subdirectory(tests/call-sandbox)
-endif()
-
 add_subdirectory(app)

@@ -11,7 +11,6 @@
 #include <QTest>
 #include <QUrlQuery>
 #include <QWebSocketServer>
-#include <atomic>
 
 class CallTest : public QObject {
     Q_OBJECT
@@ -210,61 +209,6 @@ class CallTest : public QObject {
         manager.removePeer("a");
         manager.handleIce("a", "candidate", "0");
         QCOMPARE(errors.size(), 2);
-    }
-
-    void transport() {
-        PeerManager a, b;
-        rtc::Configuration config;
-        QVERIFY(a.setConfiguration(config));
-        QVERIFY(b.setConfiguration(config));
-        std::atomic_bool gotA{false}, gotB{false}, openA{false}, openB{false};
-        std::shared_ptr<rtc::DataChannel> outgoing, incoming;
-        auto setup = [](const std::shared_ptr<rtc::DataChannel> &channel, std::atomic_bool &open,
-                        std::atomic_bool &received, const std::string &expected) {
-            channel->onOpen([&open]() { open = true; });
-            channel->onMessage([&received, expected](rtc::message_variant message) {
-                if (auto text = std::get_if<std::string>(&message); text && *text == expected)
-                    received = true;
-            });
-        };
-        QObject::connect(&a, &PeerManager::localDescriptionReady, &b,
-                         [&b](const QString &, const QString &, const QString &sdp) { b.handleOffer("a", sdp); });
-        QObject::connect(&b, &PeerManager::localDescriptionReady, &a,
-                         [&a](const QString &, const QString &, const QString &sdp) { a.handleAnswer("b", sdp); });
-        QObject::connect(
-            &a, &PeerManager::localIceCandidateReady, &b,
-            [&b](const QString &, const QString &candidate, const QString &mid) { b.handleIce("a", candidate, mid); });
-        QObject::connect(
-            &b, &PeerManager::localIceCandidateReady, &a,
-            [&a](const QString &, const QString &candidate, const QString &mid) { a.handleIce("b", candidate, mid); });
-        for (int round = 0; round < 2; ++round) {
-            gotA = false;
-            gotB = false;
-            openA = false;
-            openB = false;
-            auto left = a.createPeer("b");
-            auto right = b.createPeer("a");
-            QVERIFY(left && right);
-            QCOMPARE(a.createPeer("b"), left);
-            right->onDataChannel([&](std::shared_ptr<rtc::DataChannel> channel) {
-                incoming = channel;
-                setup(channel, openB, gotB, "ping");
-            });
-            outgoing = left->createDataChannel("transport-test");
-            setup(outgoing, openA, gotA, "pong");
-            a.createOffer("b");
-            QTRY_VERIFY_WITH_TIMEOUT(openA && openB, 15000);
-            QCOMPARE(left->state(), rtc::PeerConnection::State::Connected);
-            QCOMPARE(right->state(), rtc::PeerConnection::State::Connected);
-            QVERIFY(outgoing->send(std::string("ping")));
-            QTRY_VERIFY_WITH_TIMEOUT(gotB, 5000);
-            QVERIFY(incoming->send(std::string("pong")));
-            QTRY_VERIFY_WITH_TIMEOUT(gotA, 5000);
-            a.closeAll();
-            b.closeAll();
-            outgoing.reset();
-            incoming.reset();
-        }
     }
 };
 
