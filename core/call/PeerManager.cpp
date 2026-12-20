@@ -59,15 +59,6 @@ QString PeerManager::stateToString(rtc::PeerConnection::State state) {
     return QStringLiteral("unknown");
 };
 
-// bool PeerManager::isConnected(const QString &peerId) const
-// {
-//     auto it = peers.find(peerId);
-//     if (it == peers.end() || !it->connection) {
-//         return false;
-//     }
-//     return it->connection->state() == rtc::PeerConnection::State::Connected;
-// };
-
 PeerContext *PeerManager::findPeerContext(const QString &peerId) {
     auto it = peers.find(peerId);
     if (it == peers.end()) {
@@ -201,8 +192,6 @@ void PeerManager::removePeer(const QString &peerId) {
     peers.remove(peerId);
 
     if (connection) {
-        // Wait out in-flight library callbacks; queued Qt events also check
-        // the peer identity before delivery.
         connection->onLocalDescription(nullptr);
         connection->onLocalCandidate(nullptr);
         connection->onStateChange(nullptr);

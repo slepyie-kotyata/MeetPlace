@@ -30,7 +30,6 @@ AudioFrameMailbox::PostResult AudioFrameMailbox::post(const Handle &handle, QByt
         return PostResult::Full;
     const auto size = pcm.size();
     handle->queuedBytes += size;
-    // Holding the mutex prevents destruction while Qt registers the event.
     const bool queued = QMetaObject::invokeMethod(
         handle->target,
         [handle, pcm = std::move(pcm), timestamp, size] {
@@ -40,7 +39,6 @@ AudioFrameMailbox::PostResult AudioFrameMailbox::post(const Handle &handle, QByt
                 handle->queuedBytes -= size;
                 target = handle->target;
             }
-            // This callback and destruction both run in the mailbox's Qt thread.
             if (target)
                 emit target->frameReady(pcm, timestamp);
         },

@@ -222,9 +222,6 @@ void CallController::handleError(const QString &errorStr) {
 
 // ЖИЗНЬ ЗВОНКА
 void CallController::sendPeerMessage(const QString &to, const QJsonObject &message) {
-    // if (!roomJoined) {
-    //     return;
-    // }
     QJsonObject outgoing = message;
 
     if (!roomJoined || !peerStates.contains(to))
@@ -279,7 +276,6 @@ void CallController::handlePeerError(const QString &peerId, const QString &messa
 
 void CallController::handleLocalIceCandidateReady(const QString &peerId, const QString &candidate,
                                                   const QString &sdpMid) {
-    // if (!roomJoined) { return; }
     QJsonObject message;
     message["type"] = "ice";
     message["payload"] = QJsonObject{{"candidate", candidate}, {"sdp_mid", sdpMid}};
@@ -287,7 +283,6 @@ void CallController::handleLocalIceCandidateReady(const QString &peerId, const Q
 };
 
 void CallController::handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp) {
-    // if (!roomJoined) { return; }
     QJsonObject message;
     message["type"] = type;
     message["payload"] = QJsonObject{{"sdp", sdp}};
@@ -310,10 +305,6 @@ void CallController::handleSocketDisconnected() {
         }
         return;
     }
-    // if (intentionalLeave) {
-    //     intentionalLeave = false;
-    //     return;
-    // }
     if (connState != Error) {
         setState(Disconnected);
     }
@@ -452,7 +443,6 @@ bool CallController::configureTurn(const QJsonObject &credentials) {
         expiresAt <= QDateTime::currentDateTimeUtc() || !uri.startsWith("turn:", Qt::CaseInsensitive))
         return false;
 
-    // TURN URIs usually omit //; parse the endpoint as a URL authority. Libjuice supports UDP TURN.
     const auto endpoint = uri.mid(5);
     const QUrl url(endpoint.startsWith("//") ? uri : QStringLiteral("turn://") + endpoint, QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() || url.authority().contains('@') || !url.path().isEmpty() ||

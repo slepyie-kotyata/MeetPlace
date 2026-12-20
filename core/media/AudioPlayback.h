@@ -11,7 +11,6 @@ class QAudioSink;
 class QIODevice;
 class AudioFrameMailbox;
 
-// Qt-thread-only playback of 48 kHz PCM16, with a bounded write queue.
 class AudioPlayback : public QObject {
     Q_OBJECT
   public:
@@ -20,7 +19,6 @@ class AudioPlayback : public QObject {
     bool start(const QAudioDevice &device);
     void stop();
     bool active() const;
-    // Mailbox and playback must share the Qt thread; nullptr detaches.
     bool setMailbox(AudioFrameMailbox *mailbox);
 
   public slots:

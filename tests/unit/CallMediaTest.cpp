@@ -77,7 +77,6 @@ class SignalingFixture : public QWebSocketServer {
             connect(socket, &QWebSocket::textMessageReceived, this, [this, id](const QString &text) {
                 auto message = QJsonDocument::fromJson(text.toUtf8()).object();
                 if (message.value("type") == QStringLiteral("state-changed")) {
-                    // Match deployed signaling, which forwards this message unchanged.
                     for (auto it = peers.cbegin(); it != peers.cend(); ++it)
                         if (it.key() != id)
                             send(it.value(), message);

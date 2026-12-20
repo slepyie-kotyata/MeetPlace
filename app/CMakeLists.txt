@@ -58,11 +58,6 @@ qt_add_qml_module(appMeetPlace
         qml/theme/DesignTokens/Light_modeColors.qml
         qml/theme/DesignTokens/Light_modeTheme.qml
     RESOURCES
-
-        # По мере создания сюда добавлются новые интерфейсы:
-        # qml/screens/StartScreen.qml
-        # qml/components/VideoTile.qml
-        # qml/theme/Theme.qml
 )
 
 set_target_properties(appMeetPlace PROPERTIES
