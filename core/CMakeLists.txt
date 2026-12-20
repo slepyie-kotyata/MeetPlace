@@ -1,4 +1,5 @@
 qt_add_library(core STATIC
+auth/AuthClient.h auth/AuthClient.cpp
 call/CallController.h
 media/CallMedia.h media/CallMedia.cpp
 media/LocalCameraManager.h media/LocalCameraManager.cpp
