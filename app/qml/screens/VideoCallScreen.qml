@@ -37,6 +37,7 @@ Rectangle {
         target: Call
         function onErrorOccurred(code, message) {
             callError.message = message
+            callError.canRetry = code === "turn_credentials_error" || code === "turn_connection_error"
             callError.open()
         }
     }
@@ -44,11 +45,16 @@ Rectangle {
     Dialog {
         id: callError
         property string message: ""
+        property bool canRetry: false
         anchors.centerIn: parent
         width: Math.min(360, videoCallScreen.width - 32)
         modal: true
         title: qsTr("Ошибка звонка")
-        standardButtons: Dialog.Ok
+        standardButtons: canRetry ? Dialog.Retry | Dialog.Cancel : Dialog.Ok
+        onAccepted: {
+            if (canRetry)
+                Call.joinRoom(Call.roomId)
+        }
         palette.window: videoCallScreen.currentTokens.colors.panelColor
         palette.windowText: videoCallScreen.currentTokens.colors.textColor
         palette.button: videoCallScreen.currentTokens.colors.panelColor

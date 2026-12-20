@@ -38,6 +38,7 @@ class AuthClient : public QObject {
     QString email() const;
     QString username() const;
     QString sessionToken() const;
+    QUrl apiUrl(const QString &path) const;
     Q_INVOKABLE void registerUser(const QString &email, const QString &password);
     Q_INVOKABLE void login(const QString &email, const QString &password);
     Q_INVOKABLE void restoreSession();
