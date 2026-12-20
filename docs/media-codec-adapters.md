@@ -21,20 +21,10 @@ an upstream ARM runtime-detection configuration issue; CPU performance has not
 been measured. libopus uses a BSD-style license; see `COPYING` in the fetched
 source. This note is not a complete distribution or patent review.
 
-Build and run the tests with the normal project CMake and CTest commands. The
-codec test needs no devices, external FFmpeg or network after dependencies have
-been fetched. On commit `f19f148`, the complete build and all 10 CTest tests
-passed in an Ubuntu 24.04 x86-64 container with Qt 6.10, running under Docker
-emulation on macOS. This is not a physical Linux-device or CI test. The build
-and tests also passed locally on macOS; Windows and three-platform CI still need
-confirmation. `media-track-tests` also sends one real encoded Opus packet
-and one H.264 access unit through two local PeerManagers, then decodes each on
-the receiver. `bidirectional-codec-tests` additionally exchanges five real
-frames in each direction on sendrecv tracks, checks timestamps, keyframes,
-SPS/PPS and reconnects once. Its fixed H.264 SDP profile-level-id `42c00d`
-matches the SPS of the tested 160x120/30 fps encoder; it is not a general
-negotiation policy. Neither test validates packet loss, signaling, devices,
-TURN, real-time pacing, long calls or end-to-end media.
+Build and run the tests with the normal project CMake and CTest commands.
+`call-media-tests` exchanges synthetic audio and video in both directions through
+local signaling and TURN fixtures, checks reconnection and multiple video outputs.
+It does not validate real devices, internet connectivity, packet loss or long calls.
 
 OpenH264 2.5.0 is fetched at commit `8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0`.
 As upstream has no CMake project, `cmake/OpenH264.cmake` builds the portable C++
@@ -64,8 +54,7 @@ Backend color conversion, rotation and performance require real-device testing.
 (UInt8, Int16, Int32 or Float; 1–8 channels), averaging channels to mono and
 linearly interpolating to 48 kHz. It carries partial frames and interpolation
 state across chunks; one input sample is retained for interpolation. For rates
-above 48 kHz a windowed-sinc low pass precedes interpolation; the test checks
-that a 36 kHz tone at 96 kHz is suppressed. `AudioCaptureEncoder` subscribes to
+above 48 kHz a windowed-sinc low pass precedes interpolation. `AudioCaptureEncoder` subscribes to
 `AudioManager` PCM during a call. Its sample clock continues across capture
 resets, but does not account for elapsed time while capture is stopped.
 
@@ -79,8 +68,7 @@ adapter additionally closes its decoder under a mutex and its mailbox before
 session teardown. The mailbox bounds pending PCM to 120 ms, suppresses queued
 delivery after close, and reports a full queue separately from a fatal posting
 error. This is tail dropping, not jitter buffering or packet-loss concealment.
-The track test exercises overflow with a real encoded packet, but does not
-prove bounded end-to-end latency or device playback.
+The integration test does not prove bounded end-to-end latency or device playback.
 
 `LatestVideoFrame` retains a `QVideoFrame`, not necessarily independent CPU
 pixels. It must not be used to move an arbitrary GPU-backed frame to an encoder

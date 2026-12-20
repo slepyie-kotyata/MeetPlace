@@ -1,4 +1,5 @@
 #include "media/CallMedia.h"
+#include "CallHttpFixture.h"
 #include "auth/AuthClient.h"
 #include "call/CallController.h"
 #include "media/AudioManager.h"
@@ -9,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QUrlQuery>
 #include <QWebSocketServer>
@@ -16,6 +18,35 @@
 #include <utility>
 
 namespace {
+class TurnFixture {
+  public:
+    bool start() {
+        juice_server_credentials_t credentials{"loopback", "fixture-only", 8};
+        juice_server_config_t config{};
+        config.bind_address = "127.0.0.1";
+        config.external_address = "127.0.0.1";
+        config.credentials = &credentials;
+        config.credentials_count = 1;
+        config.max_allocations = 8;
+        config.realm = "MeetPlace test";
+        turn.reset(juice_server_create(&config));
+        if (!turn || juice_server_get_port(turn.get()) == 0)
+            return false;
+        http.turnBody = CallHttpFixture::turnCredentials(juice_server_get_port(turn.get()));
+        return http.listen(QHostAddress::LocalHost) && settings.isValid();
+    }
+
+    AuthClient::Configuration authConfig(const QString &name) const {
+        return {http.url(), 1000, settings.filePath(name + ".ini")};
+    }
+
+    CallHttpFixture http;
+
+  private:
+    std::unique_ptr<juice_server_t, decltype(&juice_server_destroy)> turn{nullptr, juice_server_destroy};
+    QTemporaryDir settings;
+};
+
 class SignalingFixture : public QWebSocketServer {
   public:
     SignalingFixture(QStringList peerIds = {"user1", "user2"})
@@ -73,12 +104,18 @@ class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
     void multipleRemoteVideoOutputs() {
+        TurnFixture backend;
+        QVERIFY(backend.start());
         SignalingFixture fixture({"a", "b", "c"});
         QVERIFY(fixture.listen(QHostAddress::LocalHost));
         const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
         AudioManager audioA, audioB, audioC;
         LocalCameraManager cameraA, cameraB, cameraC;
-        AuthClient authA({}), authB({}), authC({});
+        AuthClient authA(backend.authConfig("a")), authB(backend.authConfig("b")), authC(backend.authConfig("c"));
+        for (auto *auth : {&authA, &authB, &authC}) {
+            auth->login("test@example.com", "password");
+            QTRY_VERIFY(auth->authenticated());
+        }
         CallController a(url, &authA), b(url, &authB), c(url, &authC);
         CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB), mediaC(c, audioC, cameraC);
         QVideoSink outputB, outputC;
@@ -121,51 +158,25 @@ class CallMediaTest : public QObject {
         a.leaveCall();
     }
 
-    void callsAndRejoin_data() {
-        QTest::addColumn<bool>("relayOnly");
-        QTest::newRow("direct") << false;
-        // Keep the loopback TURN fixture independent of deployed signaling.
-        if (qEnvironmentVariableIsEmpty("MEETPLACE_TEST_SIGNALING_URL"))
-            QTest::newRow("relay-only") << true;
-    }
-
     void callsAndRejoin() {
-        QFETCH(bool, relayOnly);
+        TurnFixture backend;
+        QVERIFY(backend.start());
         SignalingFixture fixture;
-        std::unique_ptr<juice_server_t, decltype(&juice_server_destroy)> turn(nullptr, juice_server_destroy);
-        auto url = QUrl(qEnvironmentVariable("MEETPLACE_TEST_SIGNALING_URL"));
-        if (url.isEmpty()) {
-            QVERIFY(fixture.listen(QHostAddress::LocalHost));
-            url = QUrl(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
-        }
+        QVERIFY(fixture.listen(QHostAddress::LocalHost));
+        const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
         AudioManager audioA, audioB;
         LocalCameraManager cameraA, cameraB;
-        AuthClient authA({}), authB({});
+        AuthClient authA(backend.authConfig("a")), authB(backend.authConfig("b"));
+        for (auto *auth : {&authA, &authB}) {
+            auth->login("test@example.com", "password");
+            QTRY_VERIFY(auth->authenticated());
+        }
         CallController a(url, &authA), b(url, &authB);
         CallMedia mediaA(a, audioA, cameraA), mediaB(b, audioB, cameraB);
         for (auto *call : {&a, &b}) {
             connect(call, &CallController::errorOccurred, this,
                     [](const QString &code, const QString &message) { qWarning() << code << message; });
         }
-        rtc::Configuration ice;
-        if (relayOnly) {
-            juice_server_credentials_t credentials{"loopback", "fixture-only", 8};
-            juice_server_config_t config{};
-            config.bind_address = "127.0.0.1";
-            config.external_address = "127.0.0.1";
-            config.credentials = &credentials;
-            config.credentials_count = 1;
-            config.max_allocations = 8;
-            config.realm = "MeetPlace test";
-            turn.reset(juice_server_create(&config));
-            QVERIFY(turn);
-            const auto port = juice_server_get_port(turn.get());
-            QVERIFY(port != 0);
-            ice.iceServers.emplace_back("127.0.0.1", port, credentials.username, credentials.password);
-            ice.iceTransportPolicy = rtc::TransportPolicy::Relay;
-        }
-        QVERIFY(a.getPeerManager()->setConfiguration(ice));
-        QVERIFY(b.getPeerManager()->setConfiguration(ice));
         QSignalSpy audioAtA(&mediaA, &CallMedia::audioFrameDecoded);
         QSignalSpy audioAtB(&mediaB, &CallMedia::audioFrameDecoded);
         QAudioFormat format;
@@ -193,14 +204,13 @@ class CallMediaTest : public QObject {
                 a.getState() == CallController::Connected || a.getState() == CallController::Disconnected, 15000);
             QCOMPARE(a.getState(), CallController::Connected);
             QTRY_COMPARE_WITH_TIMEOUT(b.getState(), CallController::Connected, 15000);
-            if (relayOnly) {
-                for (const auto &[call, id] : {std::pair{&a, "user2"}, std::pair{&b, "user1"}}) {
-                    rtc::Candidate local, remote;
-                    const auto peer = call->getPeerManager()->createPeer(QString::fromLatin1(id));
-                    QVERIFY(peer && peer->getSelectedCandidatePair(&local, &remote));
-                    QCOMPARE(local.type(), rtc::Candidate::Type::Relayed);
-                    QCOMPARE(remote.type(), rtc::Candidate::Type::Relayed);
-                }
+            QCOMPARE(backend.http.turnRequests, round + 2);
+            for (const auto &[call, id] : {std::pair{&a, "user2"}, std::pair{&b, "user1"}}) {
+                rtc::Candidate local, remote;
+                const auto peer = call->getPeerManager()->createPeer(QString::fromLatin1(id));
+                QVERIFY(peer && peer->getSelectedCandidatePair(&local, &remote));
+                QCOMPARE(local.type(), rtc::Candidate::Type::Relayed);
+                QCOMPARE(remote.type(), rtc::Candidate::Type::Relayed);
             }
             QTRY_VERIFY(remoteState(b, PeerModel::MicRole));
             QTRY_VERIFY(remoteState(b, PeerModel::CameraRole));

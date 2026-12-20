@@ -82,7 +82,7 @@ void AuthClient::cancelActiveRequest() {
     reply->deleteLater();
 };
 
-QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QByteArray &body, const QString &bearer) {
+QUrl AuthClient::apiUrl(const QString &path) const {
     QUrl url = configuration.baseUrl;
     QString basePath = url.path();
     while (basePath.endsWith('/')) {
@@ -90,7 +90,11 @@ QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QBy
     }
 
     url.setPath(basePath + path);
-    QNetworkRequest request(url);
+    return url;
+}
+
+QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QByteArray &body, const QString &bearer) {
+    QNetworkRequest request(apiUrl(path));
     request.setRawHeader("Accept", "application/json");
     request.setTransferTimeout(configuration.requestTimeoutMs);
 

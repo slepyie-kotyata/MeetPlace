@@ -89,6 +89,7 @@ class CallController : public QObject {
     PeerModel *peerModel;
     QNetworkAccessManager *networkManager;
     QPointer<QNetworkReply> createRoomReply;
+    QPointer<QNetworkReply> turnReply;
     QPointer<AuthClient> authClient;
     QHash<QString, QString> peerStates;
     bool intentionalLeave = false;
@@ -109,6 +110,7 @@ class CallController : public QObject {
     void sendMediaState(const QString &media, bool enabled);
     void clearPeerConnections();
     void updatePeerConnectionState();
+    bool configureTurn(const QJsonObject &credentials);
     // статус
     void setState(ConnState state);
     void setRoomJoined(bool joined);

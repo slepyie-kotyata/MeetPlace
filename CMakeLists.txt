@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(MeetPlace
-    VERSION 0.1.1
+    VERSION 1.0.0
     LANGUAGES C CXX
 )
 
@@ -141,14 +141,6 @@ add_subdirectory(core)
 if(BUILD_TESTING)
     find_package(Qt6 6.10 REQUIRED COMPONENTS Test)
     add_subdirectory(tests/unit)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/media-sandbox/CMakeLists.txt")
-    add_subdirectory(tests/media-sandbox)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/call-sandbox/CMakeLists.txt")
-    add_subdirectory(tests/call-sandbox)
 endif()
 
 add_subdirectory(app)

@@ -30,7 +30,7 @@
 #include <utility>
 
 namespace {
-// The encoder's SPS at this size/rate is covered by bidirectional-codec-tests.
+// The encoder uses this fixed size and rate for its H.264 profile.
 constexpr int Width = 160, Height = 120, Fps = 30;
 constexpr int AudioPt = 111, VideoPt = 96;
 constexpr auto VideoProfile = "packetization-mode=1;profile-level-id=42c00d;level-asymmetry-allowed=1";
