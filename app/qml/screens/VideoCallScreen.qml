@@ -225,10 +225,17 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
+            z: 2
 
             enabled: true
             isDarkMode: videoCallScreen.isDarkMode
             onClicked: videoCallScreen.openSettingsRequested("sound")
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: currentTokens.colors.panelColor
+            opacity: 0.50
+            z: 1
         }
     }
 
