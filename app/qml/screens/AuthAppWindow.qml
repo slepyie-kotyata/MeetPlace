@@ -74,6 +74,8 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
 
+                isDarkMode: authAppWindow.isDarkMode
+
                 controlsTextFieldBorderColor: authAppWindow.showAuthError
                                               ? authAppWindow.dangerColor
                                               : currentTokens.colors.borderColor
@@ -96,6 +98,8 @@ Rectangle {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
+
+                isDarkMode: authAppWindow.isDarkMode
 
                 echoMode: TextInput.Password
                 controlsTextFieldBorderColor: authAppWindow.showAuthError

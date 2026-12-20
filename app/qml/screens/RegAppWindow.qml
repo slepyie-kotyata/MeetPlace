@@ -90,6 +90,8 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
 
+                isDarkMode: regAppWindow.isDarkMode
+
                 controlsTextFieldBorderColor: regAppWindow.showEmailError
                                               ? regAppWindow.dangerColor
                                               : currentTokens.colors.borderColor
@@ -131,6 +133,8 @@ Rectangle {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
+
+                isDarkMode: regAppWindow.isDarkMode
 
                 echoMode: TextInput.Password
                 controlsTextFieldHeight: 48
@@ -214,6 +218,8 @@ Rectangle {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
+
+                isDarkMode: regAppWindow.isDarkMode
 
                 echoMode: TextInput.Password
                 controlsTextFieldHeight: 48
