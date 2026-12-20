@@ -262,8 +262,7 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
     peerStates[peerId] = state;
     updatePeerConnectionState();
     if (state == "failed")
-        emit errorOccurred("turn_connection_error",
-                           tr("Could not connect through TURN. Try joining again."));
+        emit errorOccurred("turn_connection_error", tr("Could not connect through TURN. Try joining again."));
     if (state == "connected") {
         sendMediaState(QStringLiteral("audio"), micEnabled);
         sendMediaState(QStringLiteral("video"), cameraEnabled);
