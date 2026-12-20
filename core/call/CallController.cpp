@@ -1,15 +1,20 @@
 #include "CallController.h"
+#include "auth/AuthClient.h"
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QTimer>
 #include <QUrlQuery>
-#include <QUuid>
 #include <qlogging.h>
+#include <qnetworkaccessmanager.h>
 #include <qobject.h>
+#include <utility>
 
 // ОСТАВЬ НАДЕЖДУ ВСЯК СЮДА ВХОДЯЩИЙ
 
@@ -30,14 +35,23 @@ static const QHash<QString, MessageType> typeMap = {
     {"error", MessageType::Error},
 };
 
-CallController::CallController(QObject *parent) : CallController(QUrl(WS_URL), parent) {}
+CallController::CallController(AuthClient *authClient, QObject *parent)
+    : CallController(QUrl(WS_URL), authClient, parent) {}
 
-CallController::CallController(const QUrl &url, QObject *parent)
-    : QObject(parent), signalingUrl(url), connState(Idle), micEnabled(false), cameraEnabled(false) {
+CallController::CallController(const QUrl &url, AuthClient *authClient, QObject *parent, const QUrl &roomUrl)
+    : QObject(parent), signalingUrl(url), roomUrl(roomUrl), connState(Idle), micEnabled(false), cameraEnabled(false),
+      authClient(authClient) {
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
     peerManager = new PeerManager(this);
+    networkManager = new QNetworkAccessManager(this);
 
+    if (authClient) {
+        connect(authClient, &AuthClient::sessionEnding, this, [this] {
+            createRoomReply.clear();
+            leaveCall();
+        });
+    }
     connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
@@ -92,6 +106,7 @@ void CallController::handleMessage(const QJsonObject &message) {
 void CallController::handleJoined(const QJsonObject &message) {
     if (connState != Connecting || intentionalLeave)
         return;
+    id = message.value("peer_id").toString();
     setRoomJoined(true);
     setState(JoinedRoom);
     QJsonArray peers = message.value("peers").toArray();
@@ -286,14 +301,12 @@ void CallController::handleSocketDisconnected() {
     if (intentionalLeave) {
         intentionalLeave = false;
         setState(Idle);
-        if (!pendingRoomId.isEmpty()) {
-            // The previous WebSocket is still unwinding its close callback.
+        if (!pendingJoinRoomId.isEmpty()) {
             QTimer::singleShot(0, this, [this] {
-                if (pendingRoomId.isEmpty())
+                if (pendingJoinRoomId.isEmpty())
                     return;
-                const auto room = std::exchange(pendingRoomId, {});
-                const auto peer = std::exchange(pendingPeerId, {});
-                joinCall(room, peer);
+                const auto room = std::exchange(pendingJoinRoomId, QString{});
+                joinRoom(room);
             });
         }
         return;
@@ -335,10 +348,45 @@ void CallController::updatePeerConnectionState() {
     setState(allConnected ? Connected : Negotiating);
 }
 
-void CallController::joinCall(const QString &roomId, const QString &peerId) {
+void CallController::createRoom() {
+    if (createRoomReply || intentionalLeave || (connState != Idle && connState != Disconnected && connState != Error))
+        return;
+
+    QNetworkRequest request(roomUrl);
+    request.setRawHeader("Accept", "application/json");
+    request.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + authClient->sessionToken().toUtf8());
+    request.setTransferTimeout(10000);
+    auto *reply = networkManager->post(request, QByteArray{});
+    createRoomReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        if (createRoomReply != reply) {
+            reply->deleteLater();
+            return;
+        }
+        createRoomReply.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool success = reply->error() == QNetworkReply::NoError && status >= 200 && status < 300;
+        const auto document = QJsonDocument::fromJson(reply->readAll());
+        reply->deleteLater();
+        if (!success) {
+            emit errorOccurred("create_room_error", "Failed to create a room.");
+            return;
+        }
+        const auto room = document.object().value("room_id").toString().trimmed();
+        if (!document.isObject() || room.isEmpty()) {
+            emit errorOccurred("server_error", "The server returned an invalid room ID.");
+            return;
+        }
+        joinRoom(room);
+    });
+}
+
+void CallController::joinRoom(const QString &roomId) {
+    const QString room = roomId.trimmed();
+    if (room.isEmpty())
+        return;
     if (intentionalLeave) {
-        pendingRoomId = roomId;
-        pendingPeerId = peerId;
+        pendingJoinRoomId = room;
         return;
     }
     if (connState != Idle && connState != Disconnected && connState != Error)
@@ -346,27 +394,16 @@ void CallController::joinCall(const QString &roomId, const QString &peerId) {
     intentionalLeave = false;
     setRoomJoined(false);
     clearPeerConnections();
-    id = peerId;
-    currentRoomId = roomId;
+    id.clear();
+    currentRoomId = room;
     setState(Connecting);
 
     QUrl url(signalingUrl);
     QUrlQuery query;
-    query.addQueryItem("room_id", roomId);
-    query.addQueryItem("peer_id", id);
+    query.addQueryItem("room_id", room);
     url.setQuery(query);
 
-    sigClient->connectToServer(url);
-};
-
-QString CallController::newRoomId() const {
-    return QUuid::createUuid().toString(QUuid::WithoutBraces);
-}
-
-void CallController::joinRoom(const QString &roomId) {
-    const auto room = roomId.trimmed();
-    if (!room.isEmpty())
-        joinCall(room, qEnvironmentVariable("MEETPLACE_TEST_PEER_ID", QStringLiteral("user1")));
+    sigClient->connectToServer(url, authClient->sessionToken());
 }
 
 void CallController::setRoomJoined(bool joined) {
@@ -383,9 +420,8 @@ void CallController::setRoomJoined(bool joined) {
 }
 
 void CallController::leaveCall() {
-    pendingRoomId.clear();
-    pendingPeerId.clear();
-    intentionalLeave = sigClient->isActive();
+    pendingJoinRoomId.clear();
+    intentionalLeave = intentionalLeave || sigClient->isActive();
     setRoomJoined(false);
     clearPeerConnections();
     sigClient->disconnectFromServer();
@@ -422,24 +458,22 @@ void CallController::toggleCamera() {
 void CallController::micToggleConfirmed(bool enable) {
     micEnabled = enable;
     emit micEnabledChanged(micEnabled);
-
     sendMediaState(QStringLiteral("audio"), enable);
 };
 
 void CallController::cameraToggleConfirmed(bool enable) {
     cameraEnabled = enable;
     emit cameraEnabledChanged(cameraEnabled);
-
     sendMediaState(QStringLiteral("video"), enable);
 };
 
 void CallController::sendMediaState(const QString &media, bool enabled) {
-    // Older signaling servers forward state-changed unchanged.
-    if (roomJoined)
+    if (roomJoined) {
         sigClient->sendJson({{"type", typeMap.key(MessageType::StateChanged)},
                              {"peer_id", id},
                              {"media", media},
                              {"enabled", enabled}});
+    }
 }
 
 void CallController::mediaError(const QString code, const QString msg) {

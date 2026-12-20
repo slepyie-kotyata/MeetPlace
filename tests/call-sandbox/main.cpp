@@ -1,3 +1,4 @@
+#include "auth/AuthClient.h"
 #include "call/CallController.h"
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
@@ -13,7 +14,10 @@ constexpr auto StateConnected = CallController::JoinedRoom; // сценарий 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
 
-    CallController controller;
+    AuthClient::Configuration authConfig;
+    authConfig.baseUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru"));
+    AuthClient auth(authConfig);
+    CallController controller(&auth);
     AudioManager audio;
     LocalCameraManager camera;
 
@@ -57,11 +61,13 @@ int main(int argc, char *argv[]) {
 
     // --- сценарий ---
     const QString room = app.arguments().value(1, "test-room");
-    const QString peer = app.arguments().value(2, "user1");
-    QTimer::singleShot(100, [&controller, room, peer]() {
-        qDebug() << "Отправляем запрос на вход в комнату" << room << "под id" << peer;
-        controller.joinCall(room, peer);
+    QObject::connect(&auth, &AuthClient::stateChanged, &controller, [&auth, &controller, room]() {
+        if (!auth.authenticated())
+            return;
+        qDebug() << "Отправляем запрос на вход в комнату" << room;
+        controller.joinRoom(room);
     });
+    auth.restoreSession();
 
     QObject::connect(&controller, &CallController::stateChanged, [&controller, &app]() {
         if (controller.getState() != StateConnected)
