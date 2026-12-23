@@ -116,6 +116,7 @@ Rectangle {
 
             required property bool isOwn
             required property string text
+            required property string username
 
             width: messagesList.width
             height: bubble.height
@@ -152,7 +153,8 @@ Rectangle {
                     font.weight: Font.Light
                     lineHeight: 20
                     lineHeightMode: Text.FixedHeight
-                    text: messageDelegate.text
+                    text: messageDelegate.isOwn ? messageDelegate.text
+                        : "[" + messageDelegate.username + "]: " + messageDelegate.text
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                 }
