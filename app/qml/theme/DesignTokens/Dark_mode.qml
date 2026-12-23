@@ -15,7 +15,7 @@ QtObject {
             borderColor: "#2f2f32"
             dangerColor: "#ef5350"
             panelColor: "#1e1e22"
-            primaryColor: "#c2a4d6"
+            primaryColor: "#8a709c"
             subtextColor: "#a1a1aa"
             textColor: "#f0f0f5"
             greenColor: "#248a3e"

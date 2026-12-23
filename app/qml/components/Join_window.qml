@@ -24,17 +24,26 @@ Rectangle {
     radius: 12
     clip: true
 
-    color: joinWindow.currentTokens.colors.panelColor
+    color: joinWindow.currentTokens.colors.primaryColor
+    Rectangle {
+        anchors.fill: parent
+        color: currentTokens.colors.panelColor
+        opacity: 0.50
+        z: 1
+    }
 
     Item {
         id: contentItem
 
         width: parent.width
         height: 69
+        z: 2
+
 
         anchors.left: parent.left
         anchors.top: parent.top
-        anchors.topMargin: 16
+        anchors.topMargin: 8
+
 
         Text {
             id: titleText
@@ -45,12 +54,13 @@ Rectangle {
 
             width: 367
             height: 24
+            z: 2
 
             color: joinWindow.currentTokens.colors.textColor
 
             font.family: "Inter"
             font.pixelSize: 20
-            font.weight: Font.DemiBold
+            font.weight: Font.Normal
 
             horizontalAlignment: Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
@@ -65,6 +75,7 @@ Rectangle {
 
             width: 197
             height: 30
+            z: 2
 
             anchors.left: parent.left
             anchors.leftMargin: 20
@@ -158,6 +169,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 104
+        z: 2
 
         Rectangle {
             id: joinButton

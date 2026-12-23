@@ -33,6 +33,7 @@ Rectangle {
         width: 28
         height: 28
         radius: 6
+        z: 2
 
         anchors.left: parent.left
         anchors.leftMargin: 12
@@ -78,6 +79,7 @@ Rectangle {
         text: qsTr("Настройки")
         textFormat: Text.PlainText
         verticalAlignment: Text.AlignTop
+        z: 2
     }
 
     Column {
@@ -89,6 +91,7 @@ Rectangle {
         anchors.rightMargin: 12
         anchors.top: parent.top
         anchors.topMargin: 62
+        z: 2
 
         spacing: 10
 
@@ -121,5 +124,12 @@ Rectangle {
                 }
             }
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: currentTokens.colors.panelColor
+        opacity: 0.50
+        z: 1
     }
 }
