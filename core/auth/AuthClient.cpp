@@ -82,7 +82,7 @@ void AuthClient::cancelActiveRequest() {
     reply->deleteLater();
 };
 
-QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QByteArray &body, const QString &bearer) {
+QUrl AuthClient::apiUrl(const QString &path) const {
     QUrl url = configuration.baseUrl;
     QString basePath = url.path();
     while (basePath.endsWith('/')) {
@@ -90,7 +90,11 @@ QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QBy
     }
 
     url.setPath(basePath + path);
-    QNetworkRequest request(url);
+    return url;
+}
+
+QNetworkReply *AuthClient::sendRequest(const QString &path, bool post, const QByteArray &body, const QString &bearer) {
+    QNetworkRequest request(apiUrl(path));
     request.setRawHeader("Accept", "application/json");
     request.setTransferTimeout(configuration.requestTimeoutMs);
 
@@ -129,12 +133,12 @@ void AuthClient::registerUser(const QString &email, const QString &password) {
         setState(SignedOut);
 
         if (status == 409 || status == 400) {
-            emit errorOccurred("registration_error", status == 409 ? "An account with this email already exists."
-                                                                   : "Please check your email and password.");
+            emit errorOccurred("registration_error",
+                               status == 409 ? "Аккаунт уже существует." : "Проверьте почту и пароль.");
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Failed to connect to the server.");
+            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
         } else {
-            emit errorOccurred("server_error", "The server is temporarily unavailable.");
+            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
         }
     });
 };
@@ -165,7 +169,7 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
             const auto user = object.value("user").toObject();
             if (!document.isObject() || newToken.isEmpty() || user.isEmpty()) {
                 setState(SignedOut);
-                emit errorOccurred("server_error", "The server returned an invalid response.");
+                emit errorOccurred("server_error", "Неизвестный ответ сервера.");
                 return;
             }
             token = newToken;
@@ -180,14 +184,13 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
         setState(SignedOut);
 
         if (status == 401) {
-            emit errorOccurred("auth_error",
-                               afterRegistration
-                                   ? "Your account was created, but automatic sign-in failed. Please sign in manually."
-                                   : "Invalid email or password.");
+            emit errorOccurred("auth_error", afterRegistration
+                                                 ? "Аккаунт создан, но произошла ошибка входа. Попробуйте еще раз."
+                                                 : "Неправильная почта или пароль.");
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Failed to connect to the server.");
+            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
         } else {
-            emit errorOccurred("server_error", "The server is temporarily unavailable.");
+            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
         }
     });
 };
@@ -219,7 +222,7 @@ void AuthClient::restoreSession() {
         if (success) {
             if (!document.isObject()) {
                 setState(SignedOut);
-                emit errorOccurred("server_error", "The server returned an invalid response.");
+                emit errorOccurred("server_error", "Неизвестный ответ сервера.");
                 return;
             }
             const auto user = document.object();
@@ -235,11 +238,11 @@ void AuthClient::restoreSession() {
         if (status == 401) {
             settings->remove(tokenKey);
             settings->sync();
-            emit errorOccurred("auth_error", "The session has expired");
+            emit errorOccurred("auth_error", "Срок сессии истек");
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Failed to connect to the server.");
+            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
         } else {
-            emit errorOccurred("server_error", "The server is temporarily unavailable.");
+            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
         }
     });
 };

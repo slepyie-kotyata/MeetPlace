@@ -51,6 +51,7 @@ void AudioCaptureEncoder::processPcm(const QByteArray &pcm, const QAudioFormat &
             emit packetReady(QByteArray(reinterpret_cast<const char *>(frame.packet.data()),
                                         static_cast<qsizetype>(frame.packet.size())),
                              timestamp);
+            // обработчик packetReady мог остановить захват или сменить микрофон
             if (generation != currentGeneration)
                 break;
         }

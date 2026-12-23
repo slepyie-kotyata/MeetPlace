@@ -20,11 +20,10 @@ IncomingOpusTrack::IncomingOpusTrack(std::shared_ptr<rtc::Track> input, AudioFra
         state->failed = true;
         return;
     }
+    // при закрытии трека лямбда может ещё работать
     track->onFrame([shared = state](rtc::binary bytes, rtc::FrameInfo info) {
         if (shared->closed)
             return;
-        // libdatachannel serializes a track's frame callback. Drop late/duplicate
-        // packets before they can advance the stateful decoder out of order.
         if (shared->expectedTimestamp && static_cast<qint32>(info.timestamp - *shared->expectedTimestamp) < 0)
             return;
         try {

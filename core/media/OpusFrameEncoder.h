@@ -5,11 +5,10 @@
 #include <array>
 
 struct EncodedAudioFrame {
-    std::uint64_t timestamp;
+    std::uint64_t timestamp; // метка первого отсчёта кадра
     std::vector<std::uint8_t> packet;
 };
 
-// Accumulates mono 48 kHz PCM into 20 ms Opus packets; one instance per stream.
 class OpusFrameEncoder {
   public:
     std::vector<EncodedAudioFrame> push(std::span<const std::int16_t> samples);

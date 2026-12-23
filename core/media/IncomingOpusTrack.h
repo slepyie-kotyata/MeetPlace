@@ -8,8 +8,6 @@ namespace rtc {
 class Track;
 }
 
-// Owns the frame callback; attach and close on the same owner thread. The
-// caller configures the RTP depacketizer and closes the mailbox on teardown.
 class IncomingOpusTrack {
   public:
     IncomingOpusTrack(std::shared_ptr<rtc::Track> track, AudioFrameMailbox::Handle mailbox);

@@ -81,7 +81,7 @@ void AudioPlayback::play(const QByteArray &pcm, quint32 timestamp) {
         return;
     }
     expectedTimestamp = timestamp + static_cast<quint32>(pcm.size() / 2);
-    // Fill short gaps; after longer interruptions resume directly at the live edge.
+    // если пропало до 40 мс звука, вставляем тишину
     if (gap > 0 && gap <= 1920)
         pending.append(gap * 2 * channels, '\0');
     if (channels == 1) {

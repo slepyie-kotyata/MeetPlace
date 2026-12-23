@@ -38,8 +38,6 @@ PcmConverter::PcmConverter(const QAudioFormat &format) : format(format) {
          format.sampleFormat() != QAudioFormat::Int32 && format.sampleFormat() != QAudioFormat::Float))
         throw std::invalid_argument("Unsupported PCM format");
     if (format.sampleRate() > 48000) {
-        // A streaming windowed-sinc low pass before downsampling. Leave a
-        // transition band below 24 kHz to suppress out-of-band aliases.
         const double cutoff = 20000.0 / format.sampleRate();
         double sum = 0;
         for (int tap = 0; tap < FilterTaps; ++tap) {
@@ -76,7 +74,7 @@ std::vector<std::int16_t> PcmConverter::convert(std::span<const std::byte> bytes
         }
         samples.push_back(mono);
     }
-    remainder.remove(0, count * frameBytes);
+    remainder.remove(0, count * frameBytes); // неполный PCM-кадр оставляем до следующего блока
 
     constexpr std::uint64_t outputRate = 48000;
     std::vector<std::int16_t> output;

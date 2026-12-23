@@ -37,6 +37,7 @@ Rectangle {
         target: Call
         function onErrorOccurred(code, message) {
             callError.message = message
+            callError.canRetry = code === "turn_credentials_error" || code === "turn_connection_error"
             callError.open()
         }
     }

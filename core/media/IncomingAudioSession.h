@@ -4,8 +4,6 @@
 #include "media/AudioPlayback.h"
 #include "media/IncomingOpusTrack.h"
 
-// One remote audio stream. All public methods run in the owning Qt thread.
-// The track must have an Opus depacketizer configured by the caller.
 class IncomingAudioSession : public QObject {
     Q_OBJECT
   public:

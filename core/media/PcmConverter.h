@@ -6,11 +6,10 @@
 #include <span>
 #include <vector>
 
-// Streaming PCM-to-48 kHz mono converter for the codec PoC. Not thread-safe.
 class PcmConverter {
   public:
     explicit PcmConverter(const QAudioFormat &format);
-    std::vector<std::int16_t> convert(std::span<const std::byte> bytes);
+    std::vector<std::int16_t> convert(std::span<const std::byte> bytes); // на выходе моно 48 кГц
 
   private:
     QAudioFormat format;

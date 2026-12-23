@@ -12,6 +12,7 @@ LocalCameraManager::LocalCameraManager(QObject *parent)
       m_captureSink(new QVideoSink(this)) {
     refreshCameraList();
 
+    // кадры для звонка нужны и без предпросмотра
     m_session->setVideoSink(m_captureSink);
     connect(m_captureSink, &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
         if (m_previewSink)
