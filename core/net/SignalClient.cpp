@@ -11,9 +11,21 @@ SignalClient::SignalClient(QObject *parent) : QObject(parent) {
         emit socketConnected();
     });
     connect(&p_webSocket, &QWebSocket::disconnected, this, &SignalClient::socketDisconnected);
-    connect(&p_webSocket, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        emit socketError(p_webSocket.errorString()); // отправляем CallController
-    }); // реакция на ошибку, парсить json не надо, используем лямбду-функцию
+    connect(&p_webSocket, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error) {
+        qWarning() << "WebSocket error:" << error << p_webSocket.errorString();
+        switch (error) {
+        case QAbstractSocket::RemoteHostClosedError:
+        case QAbstractSocket::NetworkError:
+            emit socketError(tr("Соединение с сервером потеряно."));
+            break;
+        case QAbstractSocket::SocketTimeoutError:
+            emit socketError(tr("Сервер не отвечает. Попробуйте ещё раз."));
+            break;
+        default:
+            emit socketError(tr("Не удалось подключиться к серверу."));
+            break;
+        }
+    });
     connect(&p_webSocket, &QWebSocket::textMessageReceived, this, &SignalClient::onMessageReceived);
 };
 
@@ -34,7 +46,8 @@ bool SignalClient::isActive() const {
 
 void SignalClient::sendJson(const QJsonObject &json) {
     if (p_webSocket.state() != QAbstractSocket::ConnectedState) {
-        emit socketError(QStringLiteral("Cannot send signaling message: socket is not connected"));
+        qWarning() << "Cannot send signaling message: socket is not connected";
+        emit socketError(tr("Соединение с сервером потеряно."));
         return;
     }
     QJsonDocument doc(json);
@@ -45,7 +58,8 @@ void SignalClient::onMessageReceived(const QString &message) {
     QJsonParseError error;
     QJsonDocument doc = QJsonDocument::fromJson(message.toUtf8(), &error);
     if (error.error != QJsonParseError::NoError || !doc.isObject()) {
-        emit socketError(QStringLiteral("Invalid signaling JSON or non-object message"));
+        qWarning() << "Invalid signaling JSON or non-object message:" << error.errorString();
+        emit socketError(tr("Внутренняя ошибка сервера."));
         return;
     }
     if (doc.isObject()) {

@@ -41,6 +41,8 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: participantCard.border.width
         visible: participantCard.videoVisible
+        fillMode: VideoOutput.PreserveAspectCrop
+        clip: true
     }
 
     Item {

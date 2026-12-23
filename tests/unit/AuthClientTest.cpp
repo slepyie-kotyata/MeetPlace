@@ -132,6 +132,7 @@ void AuthClientTest::invalidSessionIsRemoved() {
     client.restoreSession();
     QTRY_COMPARE(errors.size(), 1);
     QCOMPARE(errors[0][0].toString(), QStringLiteral("auth_error"));
+    QCOMPARE(errors[0][1].toString(), QStringLiteral("Срок действия сессии истёк. Войдите снова."));
     settings.sync();
     QVERIFY(!settings.contains("auth/sessionToken"));
 }
@@ -199,6 +200,7 @@ void AuthClientTest::invalidLoginResponse() {
     client.login("a@example.com", "password");
     QTRY_COMPARE(errors.size(), 1);
     QCOMPARE(errors[0][0].toString(), QStringLiteral("server_error"));
+    QCOMPARE(errors[0][1].toString(), QStringLiteral("Внутренняя ошибка сервера."));
     QVERIFY(client.sessionToken().isEmpty());
 }
 

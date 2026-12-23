@@ -20,6 +20,7 @@ class AudioManager : public QObject {
     Q_PROPERTY(bool metering READ metering NOTIFY meteringChanged)
     Q_PROPERTY(float inputLevel READ inputLevel NOTIFY inputLevelChanged)
     Q_PROPERTY(float inputVolume READ inputVolume WRITE setInputVolume NOTIFY inputVolumeChanged)
+    Q_PROPERTY(float inputThreshold READ inputThreshold WRITE setInputThreshold NOTIFY inputThresholdChanged)
     Q_PROPERTY(float outputVolume READ outputVolume WRITE setOutputVolume NOTIFY outputVolumeChanged)
 
   public:
@@ -34,6 +35,10 @@ class AudioManager : public QObject {
     float inputLevel() const;
     float inputVolume() const;
     void setInputVolume(float volume);
+    float inputThreshold() const {
+        return m_inputThreshold;
+    }
+    void setInputThreshold(float threshold);
     QAudioDevice outputDevice() const;
     float outputVolume() const;
     void setOutputVolume(float volume);
@@ -55,6 +60,7 @@ class AudioManager : public QObject {
     void meteringChanged();
     void inputLevelChanged(float level);
     void inputVolumeChanged();
+    void inputThresholdChanged();
     void outputVolumeChanged();
     void captureStopped();
     void pcmAvailable(const QByteArray &pcm, const QAudioFormat &format);
@@ -83,6 +89,7 @@ class AudioManager : public QObject {
     QVariantList m_outputs;
     float m_level = 0.0f;
     float m_inputVolume = 1.0f;
+    float m_inputThreshold = 0.0f;
     float m_outputVolume = 1.0f;
     bool m_metering = false;
     bool m_meterRequested = false;

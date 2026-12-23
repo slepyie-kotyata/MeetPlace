@@ -25,6 +25,8 @@ QVariant PeerModel::data(const QModelIndex &index, int role) const {
         return peer.isMicOn;
     case CameraRole:
         return peer.isCameraOn;
+    case SpeakingRole:
+        return peer.isSpeaking;
     default:
         return QVariant();
     }
@@ -37,6 +39,7 @@ QHash<int, QByteArray> PeerModel::roleNames() const {
     roles[NameRole] = "name";
     roles[MicRole] = "isMicOn";
     roles[CameraRole] = "isCameraOn";
+    roles[SpeakingRole] = "isSpeaking";
     return roles;
 };
 
@@ -83,10 +86,26 @@ void PeerModel::setPeerMic(const QString &peerId, bool micOn) {
         return;
     } else if (peers[row].isMicOn == micOn) {
         return;
+    }
+    peers[row].isMicOn = micOn;
+    if (!micOn && peers[row].isSpeaking) {
+        peers[row].isSpeaking = false;
+        const auto changed = index(row);
+        emit dataChanged(changed, changed, {MicRole, SpeakingRole});
     } else {
-        peers[row].isMicOn = micOn;
         notifyPeerChanged(row, MicRole);
     }
+}
+
+void PeerModel::setPeerSpeaking(const QString &peerId, bool speaking) {
+    const int row = findPeer(peerId);
+    if (row == -1)
+        return;
+    speaking = speaking && peers[row].isMicOn;
+    if (peers[row].isSpeaking == speaking)
+        return;
+    peers[row].isSpeaking = speaking;
+    notifyPeerChanged(row, SpeakingRole);
 }
 
 void PeerModel::setPeerCamera(const QString &peerId, bool cameraOn) {
