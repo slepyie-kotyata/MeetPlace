@@ -512,9 +512,19 @@ void CallController::toggleCamera() {
 
 void CallController::micToggleConfirmed(bool enable) {
     micEnabled = enable;
+    if (!enable)
+        setSpeaking(false);
     emit micEnabledChanged(micEnabled);
     sendMediaState(QStringLiteral("audio"), enable);
 };
+
+void CallController::setSpeaking(bool active) {
+    active = active && micEnabled;
+    if (speaking == active)
+        return;
+    speaking = active;
+    emit speakingChanged();
+}
 
 void CallController::cameraToggleConfirmed(bool enable) {
     cameraEnabled = enable;
