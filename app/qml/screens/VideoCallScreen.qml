@@ -47,6 +47,7 @@ Rectangle {
         id: callError
 
         property string message: ""
+        property bool canRetry: false
 
         anchors.centerIn: parent
 
@@ -84,6 +85,7 @@ Rectangle {
 
             Label {
                 text: callError.message
+                textFormat: Text.PlainText
 
                 Layout.fillWidth: true
 
@@ -106,39 +108,47 @@ Rectangle {
                     Layout.fillWidth: true
                 }
 
-                Button {
-                    text: qsTr("Понятно")
-
-                    Layout.preferredWidth: 100
-                    Layout.preferredHeight: 44
-
-                    contentItem: Text {
-                        text: parent.text
-
-                        font.family: "Inter"
-                        font.pixelSize: 14
-                        font.weight: Font.Medium
-
-                        color: videoCallScreen.currentTokens.colors.textColor
-
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    background: Rectangle {
-                        radius: 8
-
-                        color: parent.hovered
-                            ? Qt.lighter(
-                                videoCallScreen.currentTokens.colors.primaryColor,
-                                1.08
-                            )
-                            : videoCallScreen.currentTokens.colors.primaryColor
-                    }
-
+                CallErrorButton {
+                    text: callError.canRetry ? qsTr("Отмена") : qsTr("Понятно")
                     onClicked: callError.close()
                 }
+
+                CallErrorButton {
+                    text: qsTr("Повторить")
+                    visible: callError.canRetry
+                    onClicked: {
+                        callError.close()
+                        Call.joinRoom(Call.roomId)
+                    }
+                }
             }
+        }
+    }
+
+    component CallErrorButton: Button {
+        id: errorButton
+
+        Layout.preferredWidth: 100
+        Layout.preferredHeight: 44
+
+        contentItem: Text {
+            text: errorButton.text
+
+            font.family: "Inter"
+            font.pixelSize: 14
+            font.weight: Font.Medium
+
+            color: videoCallScreen.currentTokens.colors.textColor
+
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        background: Rectangle {
+            radius: 8
+            color: errorButton.hovered
+                ? Qt.lighter(videoCallScreen.currentTokens.colors.primaryColor, 1.08)
+                : videoCallScreen.currentTokens.colors.primaryColor
         }
     }
 
