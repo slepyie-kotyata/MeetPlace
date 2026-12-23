@@ -4,6 +4,7 @@
 #include "call/CallController.h"
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
+#include "media/OpusFrameEncoder.h"
 
 #include <QImage>
 #include <QJsonArray>
@@ -14,7 +15,9 @@
 #include <QTest>
 #include <QUrlQuery>
 #include <QWebSocketServer>
+#include <cmath>
 #include <juice/juice.h>
+#include <numbers>
 #include <utility>
 
 namespace {
@@ -102,6 +105,43 @@ class SignalingFixture : public QWebSocketServer {
 class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
+    void microphoneThresholdHoldsAndSkipsQuietFrames() {
+        OpusFrameEncoder encoder;
+        std::array<std::int16_t, OpusCodec::FrameSamples> quiet, loud;
+        quiet.fill(200);
+        loud.fill(4000);
+        constexpr float threshold = 0.05f;
+
+        auto frames = encoder.push(quiet, threshold);
+        QCOMPARE(frames.size(), 1u);
+        QVERIFY(frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
+
+        frames = encoder.push(loud, threshold);
+        QCOMPARE(frames.size(), 1u);
+        QVERIFY(!frames.front().packet.empty());
+        QVERIFY(frames.front().speaking);
+
+        for (int i = 0; i < 13; ++i) {
+            frames = encoder.push(quiet, threshold);
+            QCOMPARE(frames.size(), 1u);
+            QVERIFY(!frames.front().packet.empty());
+            QVERIFY(frames.front().speaking);
+        }
+        frames = encoder.push(quiet, threshold);
+        QVERIFY(frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
+
+        frames = encoder.push(loud, threshold);
+        QVERIFY(!frames.front().packet.empty());
+        QCOMPARE(frames.front().timestamp, 16u * OpusCodec::FrameSamples);
+
+        OpusFrameEncoder unfiltered;
+        frames = unfiltered.push(quiet);
+        QVERIFY(!frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
+    }
+
     void multipleRemoteVideoOutputs() {
         TurnFixture backend;
         QVERIFY(backend.start());
@@ -244,6 +284,22 @@ class CallMediaTest : public QObject {
             QVERIFY(mediaB.localVideoAvailable());
             QVERIFY(mediaA.remoteVideoAvailable());
             QVERIFY(mediaB.remoteVideoAvailable());
+
+            QVERIFY(!a.isSpeaking());
+            QVERIFY(!remoteState(b, PeerModel::SpeakingRole));
+            std::array<std::int16_t, OpusCodec::FrameSamples> tone;
+            for (std::size_t i = 0; i < tone.size(); ++i)
+                tone[i] = static_cast<std::int16_t>(8000 * std::sin(2 * std::numbers::pi * i / 120));
+            const QByteArray voice(reinterpret_cast<const char *>(tone.data()), sizeof(tone));
+            for (int i = 0; i < 5; ++i) {
+                emit audioB.pcmAvailable(voice, format);
+                QTest::qWait(20);
+            }
+            QVERIFY(b.isSpeaking());
+            QTRY_VERIFY(remoteState(a, PeerModel::SpeakingRole));
+            QTRY_VERIFY(!remoteState(a, PeerModel::SpeakingRole));
+            QVERIFY(!b.isSpeaking());
+
             b.micToggleConfirmed(false);
             b.cameraToggleConfirmed(false);
             QTRY_VERIFY(!remoteState(a, PeerModel::MicRole));

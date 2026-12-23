@@ -29,6 +29,7 @@ Rectangle {
             required property string peerId
             required property string name
             required property bool isMicOn
+            required property bool isSpeaking
             required property bool isCameraOn
         }
     }
@@ -457,6 +458,8 @@ Rectangle {
                                 isDarkMode: videoCallScreen.isDarkMode
                                 userName: isLocal ? qsTr("Вы") : (remoteParticipant?.name || qsTr("Собеседник"))
                                 microphoneMuted: isLocal ? !Call.micEnabled : !remoteParticipant?.isMicOn
+                                _currentState: !microphoneMuted && (isLocal ? Call.speaking : remoteParticipant?.isSpeaking)
+                                    ? ParticipantCard.State_1.State_1_Speaking : ParticipantCard.State_1.State_1_Default
                                 videoVisible: isLocal ? CallMedia.localVideoAvailable : remoteVideoAvailable
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight
@@ -598,7 +601,8 @@ Rectangle {
                     iconComponent: Component {
                         MicIcon {
                             isDarkMode: videoCallScreen.isDarkMode
-                            currentState: Call.micEnabled ? MicIcon.State_1.State_1_Active : MicIcon.State_1.State_1_Muted
+                            currentState: !Call.micEnabled ? MicIcon.State_1.State_1_Muted
+                                : Call.speaking ? MicIcon.State_1.State_1_Speaking : MicIcon.State_1.State_1_Active
                         }
                     }
                 }

@@ -122,6 +122,9 @@ Rectangle {
                             item.micActive = Qt.binding(function() {
                                 return Call.micEnabled
                             })
+                            item.speaking = Qt.binding(function() {
+                                return Call.speaking
+                            })
 
                             item.camActive = Qt.binding(function() {
                                 return Call.cameraEnabled
@@ -139,6 +142,7 @@ Rectangle {
             property string nickname: typeof model !== "undefined" ? (model.name || qsTr("Собеседник")) : ""
             property bool isLocal: false
             property bool micActive: typeof model !== "undefined" ? model.isMicOn : false
+            property bool speaking: typeof model !== "undefined" ? model.isSpeaking : false
             property bool camActive: typeof model !== "undefined" ? model.isCameraOn : false
             width: membersList.width
             height: 52
@@ -209,45 +213,13 @@ Rectangle {
                 anchors.rightMargin: 12
                 spacing: 8
 
-                Item {
-                                    id: micStatus
-                                    width: 20
-                                    height: 20
-
-                                    Shape {
-                                        width: 14
-                                        height: 18
-                                        anchors.centerIn: parent
-                                        preferredRendererType: Shape.CurveRenderer
-
-                                        ShapePath {
-                                            fillColor: "transparent"
-                                            strokeColor: micActive
-                                                ? roomMembers.currentTokens.colors.textColor
-                                                : roomMembers.currentTokens.colors.subtextColor
-                                            strokeWidth: 1.67
-                                            capStyle: ShapePath.RoundCap
-                                            joinStyle: ShapePath.RoundJoin
-
-                                            PathSvg {
-                                                path: "M7 1a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 7 1zm-4.5 7.5a4.5 4.5 0 0 0 9 0M7 13v4m-3 0h6"
-                                            }
-                                        }
-
-                                        ShapePath {
-                                            fillColor: "transparent"
-                                            strokeColor: !micActive
-                                                ? roomMembers.currentTokens.colors.subtextColor
-                                                : "transparent"
-                                            strokeWidth: !micActive ? 1.67 : 0
-                                            capStyle: ShapePath.RoundCap
-
-                                            PathSvg {
-                                                path: "M1.5 1.5l11 15"
-                                            }
-                                        }
-                                    }
-                                }
+                MicIcon {
+                    width: 20
+                    height: 20
+                    isDarkMode: roomMembers.isDarkMode
+                    currentState: !micActive ? MicIcon.State_1.State_1_Muted
+                        : speaking ? MicIcon.State_1.State_1_Speaking : MicIcon.State_1.State_1_Active
+                }
                 Item {
                                     id: camStatus
                                     width: 20

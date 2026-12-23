@@ -4,7 +4,24 @@
 #include <QThread>
 #include <exception>
 
-AudioCaptureEncoder::AudioCaptureEncoder(QObject *parent) : QObject(parent) {}
+AudioCaptureEncoder::AudioCaptureEncoder(QObject *parent) : QObject(parent), activityTimeout(this) {
+    activityTimeout.setSingleShot(true);
+    activityTimeout.setTimerType(Qt::PreciseTimer);
+    activityTimeout.setInterval(OpusFrameEncoder::HoldMilliseconds);
+    connect(&activityTimeout, &QTimer::timeout, this, [this] { setSpeaking(false); });
+}
+
+void AudioCaptureEncoder::setSpeaking(bool active) {
+    if (speaking == active)
+        return;
+    speaking = active;
+    emit speakingChanged(active);
+}
+
+void AudioCaptureEncoder::setThreshold(float value) {
+    threshold = value;
+    reset();
+}
 
 void AudioCaptureEncoder::setAudioManager(AudioManager *manager) {
     if (manager && manager->thread() != thread()) {
@@ -29,6 +46,8 @@ void AudioCaptureEncoder::reset() {
     converter.reset();
     encoder.reset();
     activeFormat = {};
+    activityTimeout.stop();
+    setSpeaking(false);
 }
 
 void AudioCaptureEncoder::processPcm(const QByteArray &pcm, const QAudioFormat &format) {
@@ -43,14 +62,22 @@ void AudioCaptureEncoder::processPcm(const QByteArray &pcm, const QAudioFormat &
         }
         const auto samples = converter->convert(
             {reinterpret_cast<const std::byte *>(pcm.constData()), static_cast<std::size_t>(pcm.size())});
-        const auto frames = encoder->push(samples);
+        const auto frames = encoder->push(samples, threshold);
         const auto currentGeneration = generation;
         for (const auto &frame : frames) {
             const auto timestamp = nextTimestamp;
             nextTimestamp += OpusCodec::FrameSamples;
-            emit packetReady(QByteArray(reinterpret_cast<const char *>(frame.packet.data()),
-                                        static_cast<qsizetype>(frame.packet.size())),
-                             timestamp);
+            if (frame.speaking)
+                activityTimeout.start();
+            else
+                activityTimeout.stop();
+            setSpeaking(frame.speaking);
+            if (generation != currentGeneration)
+                break;
+            if (!frame.packet.empty())
+                emit packetReady(QByteArray(reinterpret_cast<const char *>(frame.packet.data()),
+                                            static_cast<qsizetype>(frame.packet.size())),
+                                 timestamp);
             // обработчик packetReady мог остановить захват или сменить микрофон
             if (generation != currentGeneration)
                 break;
