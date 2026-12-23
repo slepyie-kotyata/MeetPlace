@@ -6,6 +6,7 @@ import "../theme/DesignTokens" as Tokens
 Rectangle {
     id: roomMembers
 
+    property string myName: ""
     property bool isDarkMode: false
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
@@ -112,8 +113,10 @@ Rectangle {
                         sourceComponent: memberComponent
 
                         onLoaded: {
+                            item.isLocal = true
+
                             item.nickname = Qt.binding(function() {
-                                return qsTr("Вы")
+                                return roomMembers.myName
                             })
 
                             item.micActive = Qt.binding(function() {
@@ -134,6 +137,7 @@ Rectangle {
         id: memberComponent
         Rectangle {
             property string nickname: typeof model !== "undefined" ? (model.name || qsTr("Собеседник")) : ""
+            property bool isLocal: false
             property bool micActive: typeof model !== "undefined" ? model.isMicOn : false
             property bool camActive: typeof model !== "undefined" ? model.isCameraOn : false
             width: membersList.width
@@ -188,8 +192,13 @@ Rectangle {
                 font.weight: Font.Normal
                 lineHeight: 21
                 lineHeightMode: Text.FixedHeight
-                text: nickname
                 textFormat: Text.PlainText
+
+                text: isLocal
+                    ? (nickname.length > 7
+                        ? nickname.substring(0, 7) + "... (Вы)"
+                        : nickname + " (Вы)")
+                    : nickname
             }
 
             Row {

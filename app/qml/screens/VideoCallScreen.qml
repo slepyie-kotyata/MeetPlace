@@ -288,6 +288,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
                 visible: videoCallScreen.activeSidePanel === "members"
                 onCloseRequested: videoCallScreen.activeSidePanel = ""
+                myName: Auth.username
             }
         }
 
