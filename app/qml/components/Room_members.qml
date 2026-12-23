@@ -91,24 +91,41 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: headerBar.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 11
-        anchors.rightMargin: 16
-        anchors.topMargin: 38
+
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+
+        anchors.topMargin: 20
         anchors.bottomMargin: 16
 
         spacing: 12
         clip: true
         model: Call.participants
         header: Component {
-            Loader {
-                width: membersList.width
-                sourceComponent: memberComponent
-                onLoaded: {
-                    item.nickname = Qt.binding(function() { return qsTr("Вы") })
-                    item.micActive = Qt.binding(function() { return Call.micEnabled })
-                    item.camActive = Qt.binding(function() { return Call.cameraEnabled })
+            Item {
+                    width: membersList.width
+                    height: 64
+
+                    Loader {
+                        width: parent.width
+                        height: 52
+                        sourceComponent: memberComponent
+
+                        onLoaded: {
+                            item.nickname = Qt.binding(function() {
+                                return qsTr("Вы")
+                            })
+
+                            item.micActive = Qt.binding(function() {
+                                return Call.micEnabled
+                            })
+
+                            item.camActive = Qt.binding(function() {
+                                return Call.cameraEnabled
+                            })
+                        }
+                    }
                 }
-            }
         }
         delegate: memberComponent
     }
@@ -134,10 +151,10 @@ Rectangle {
 
                 width: 40
                 height: 40
-                radius: 20
+                radius: width / 2
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
 
                 color: roomMembers.currentTokens.colors.borderColor
 
@@ -158,8 +175,11 @@ Rectangle {
                 anchors.left: avatarBadge.right
                 anchors.right: mediaRow.left
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: 16
+
+                anchors.leftMargin: 12
                 anchors.rightMargin: 8
+
+                elide: Text.ElideRight
 
                 color: roomMembers.currentTokens.colors.textColor
                 font.family: "SF Pro"
@@ -170,7 +190,6 @@ Rectangle {
                 lineHeightMode: Text.FixedHeight
                 text: nickname
                 textFormat: Text.PlainText
-                elide: Text.ElideRight
             }
 
             Row {
