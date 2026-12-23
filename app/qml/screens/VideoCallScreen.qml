@@ -43,21 +43,100 @@ Rectangle {
 
     Dialog {
         id: callError
+
         property string message: ""
+
         anchors.centerIn: parent
-        width: Math.min(360, videoCallScreen.width - 32)
+
+        width: Math.min(400, videoCallScreen.width - 32)
+        height: contentColumn.implicitHeight + 40
+
         modal: true
-        title: qsTr("Ошибка звонка")
-        standardButtons: Dialog.Ok
-        palette.window: videoCallScreen.currentTokens.colors.panelColor
-        palette.windowText: videoCallScreen.currentTokens.colors.textColor
-        palette.button: videoCallScreen.currentTokens.colors.panelColor
-        palette.buttonText: videoCallScreen.currentTokens.colors.textColor
-        contentItem: Label {
-            text: callError.message
-            textFormat: Text.PlainText
-            color: videoCallScreen.currentTokens.colors.textColor
-            wrapMode: Text.Wrap
+        padding: 20
+        closePolicy: Popup.NoAutoClose
+
+        background: Rectangle {
+            color: videoCallScreen.currentTokens.colors.panelColor
+            radius: 12
+            border.color: videoCallScreen.currentTokens.colors.borderColor
+            border.width: 1
+        }
+
+        contentItem: ColumnLayout {
+            id: contentColumn
+
+            spacing: 16
+
+            Label {
+                text: qsTr("Ошибка звонка")
+
+                Layout.fillWidth: true
+
+                color: videoCallScreen.currentTokens.colors.textColor
+                font.family: "Inter"
+                font.pixelSize: 20
+                font.weight: Font.Medium
+
+                wrapMode: Text.Wrap
+            }
+
+            Label {
+                text: callError.message
+
+                Layout.fillWidth: true
+
+                color: videoCallScreen.currentTokens.colors.subtextColor
+                font.family: "Inter"
+                font.pixelSize: 14
+
+                wrapMode: Text.Wrap
+            }
+
+            Item {
+                Layout.fillWidth: true
+                height: 4
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Button {
+                    text: qsTr("Понятно")
+
+                    Layout.preferredWidth: 100
+                    Layout.preferredHeight: 44
+
+                    contentItem: Text {
+                        text: parent.text
+
+                        font.family: "Inter"
+                        font.pixelSize: 14
+                        font.weight: Font.Medium
+
+                        color: videoCallScreen.currentTokens.colors.textColor
+
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        radius: 8
+
+                        color: parent.hovered
+                            ? Qt.lighter(
+                                videoCallScreen.currentTokens.colors.primaryColor,
+                                1.08
+                            )
+                            : videoCallScreen.currentTokens.colors.primaryColor
+                    }
+
+                    onClicked: callError.close()
+                }
+            }
         }
     }
 
