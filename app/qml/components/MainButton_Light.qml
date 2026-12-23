@@ -91,15 +91,21 @@ T.Button {
                     border.color: buttonRoot.hoverBorderColor
                 }
             },
-            State {
-                name: "Status=Disabled"
-                when: buttonRoot.status_1 === MainButton_Light.Status.Status_Disabled
-                PropertyChanges {
-                    target: mainButton_Light
-                    border.width: 0
-                    color: buttonRoot.currentTokens.colors.borderColor
-                }
+        State {
+            name: "Status=Disabled"
+            when: buttonRoot.status_1 === MainButton_Light.Status.Status_Disabled
+
+            PropertyChanges {
+                target: mainButton_Light
+                border.width: 0
+                color: buttonRoot.currentTokens.colors.borderColor
             }
+
+            PropertyChanges {
+                target: label
+                color: buttonRoot.currentTokens.colors.subtextColor
+            }
+        }
         ]
 
     Binding {

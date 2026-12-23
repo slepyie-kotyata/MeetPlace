@@ -10,13 +10,13 @@ Rectangle {
 
     width: 20
     height: 20
+    clip: true
     color: "transparent"
 
     Monitor_1 {
         id: monitorOn
 
         anchors.fill: parent
-        clip: true
         isDarkMode: monitorIcon.isDarkMode
         icon_ShapePath0StrokeWidth: 1.67
         visible: monitorIcon.currentStates === MonitorIcon.States.States_Default
@@ -26,7 +26,6 @@ Rectangle {
         id: monitor
 
         anchors.fill: parent
-        clip: true
         isDarkMode: monitorIcon.isDarkMode
         icon_ShapePath0StrokeWidth: 1.67
         visible: monitorIcon.currentStates === MonitorIcon.States.States_Active
