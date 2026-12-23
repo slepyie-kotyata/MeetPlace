@@ -38,8 +38,21 @@ Rectangle {
         target: Call
         function onErrorOccurred(code, message) {
             callError.message = message
+            callError.isChatError = false
             callError.canRetry = code === "turn_credentials_error"
                 || code === "turn_connection_error" || code === "peer_error"
+            callError.open()
+        }
+    }
+
+    Connections {
+        target: Call.chat
+        function onErrorOccurred(message, peerId) {
+            if (callError.visible && !callError.isChatError)
+                return
+            callError.message = message
+            callError.isChatError = true
+            callError.canRetry = false
             callError.open()
         }
     }
@@ -49,6 +62,7 @@ Rectangle {
 
         property string message: ""
         property bool canRetry: false
+        property bool isChatError: false
 
         anchors.centerIn: parent
 
@@ -72,7 +86,7 @@ Rectangle {
             spacing: 16
 
             Label {
-                text: qsTr("Ошибка звонка")
+                text: callError.isChatError ? qsTr("Ошибка чата") : qsTr("Ошибка звонка")
 
                 Layout.fillWidth: true
 
@@ -113,7 +127,7 @@ Rectangle {
                     text: callError.canRetry ? qsTr("Отмена") : qsTr("Понятно")
                     onClicked: {
                         callError.close()
-                        if (!Call.roomJoined)
+                        if (!callError.isChatError && !Call.roomJoined)
                             videoCallScreen.leaveMeetingRequested()
                     }
                 }
@@ -372,6 +386,7 @@ Rectangle {
                 id: chatDrawer
 
                 anchors.fill: parent
+                chatController: Call.chat
                 isDarkMode: videoCallScreen.isDarkMode
                 visible: videoCallScreen.activeSidePanel === "chat"
                 onCloseRequested: videoCallScreen.activeSidePanel = ""

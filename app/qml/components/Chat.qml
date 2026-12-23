@@ -6,6 +6,7 @@ Rectangle {
     id: chat
 
     property bool isDarkMode: false
+    required property var chatController
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     signal closeRequested()
@@ -17,23 +18,6 @@ Rectangle {
     clip: true
 
     color: chat.currentTokens.colors.panelColor
-
-    ListModel {
-        id: messagesModel
-
-        ListElement {
-            sender: "other"
-            text: qsTr("Привет, и я рад вас видеть. Как ваши дела? Погода замечательная")
-        }
-        ListElement {
-            sender: "me"
-            text: qsTr("Привет, рад вас видеть")
-        }
-        ListElement {
-            sender: "me"
-            text: qsTr("Да, так и есть")
-        }
-    }
 
     Item {
             id: headerBar
@@ -117,13 +101,27 @@ Rectangle {
 
         spacing: 12
         clip: true
-        model: messagesModel
+        model: chat.chatController.messages
+
+        function scrollToEnd() {
+            if (visible)
+                positionViewAtEnd()
+        }
+
+        onCountChanged: Qt.callLater(scrollToEnd)
+        onVisibleChanged: Qt.callLater(scrollToEnd)
 
         delegate: Item {
+            id: messageDelegate
+
+            required property bool isOwn
+            required property string text
+            required property string username
+
             width: messagesList.width
             height: bubble.height
 
-            readonly property bool isOutgoing: model.sender === "me"
+            readonly property bool isOutgoing: isOwn
 
             Rectangle {
                 id: bubble
@@ -155,7 +153,8 @@ Rectangle {
                     font.weight: Font.Light
                     lineHeight: 20
                     lineHeightMode: Text.FixedHeight
-                    text: model.text
+                    text: messageDelegate.isOwn ? messageDelegate.text
+                        : "[" + messageDelegate.username + "]: " + messageDelegate.text
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                 }
@@ -177,11 +176,8 @@ Rectangle {
         clip: true
 
         onSendRequested: function(msgText) {
-            messagesModel.append({
-                sender: "me",
-                text: msgText
-            })
-            messagesList.positionViewAtEnd()
+            if (chat.chatController.sendMessage(msgText))
+                chatBox.clearInput()
         }
     }
 }

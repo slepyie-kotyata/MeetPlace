@@ -12,6 +12,10 @@ Rectangle {
     signal sendRequested(string text)
     signal attachRequested()
 
+    function clearInput() {
+        messageInput.clear()
+    }
+
     width: 320
     height: 106
     radius: 16
@@ -67,7 +71,6 @@ Rectangle {
             if (trimmed.length === 0)
                 return
             chatBox.sendRequested(trimmed)
-            messageInput.text = ""
         }
 
         Keys.onReturnPressed: function(event) {
