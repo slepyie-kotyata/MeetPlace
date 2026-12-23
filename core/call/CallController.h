@@ -24,6 +24,7 @@ class CallController : public QObject {
     Q_PROPERTY(bool speaking READ isSpeaking NOTIFY speakingChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
     Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
+    Q_PROPERTY(bool roomJoined READ isRoomJoined NOTIFY roomJoinedChanged)
     Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
   signals:
     // для аудио и видео движка
@@ -51,6 +52,7 @@ class CallController : public QObject {
     void setSpeaking(bool active);
     void setPeerSpeaking(const QString &peerId, bool active) { peerModel->setPeerSpeaking(peerId, active); }
     bool isCameraEnabled() const;
+    bool isRoomJoined() const { return roomJoined; }
     QString roomId() const {
         return currentRoomId;
     }

@@ -110,7 +110,11 @@ Rectangle {
 
                 CallErrorButton {
                     text: callError.canRetry ? qsTr("Отмена") : qsTr("Понятно")
-                    onClicked: callError.close()
+                    onClicked: {
+                        callError.close()
+                        if (!Call.roomJoined)
+                            videoCallScreen.leaveMeetingRequested()
+                    }
                 }
 
                 CallErrorButton {
