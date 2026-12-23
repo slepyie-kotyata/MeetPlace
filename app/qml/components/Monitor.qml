@@ -11,27 +11,27 @@ Rectangle {
 
     width: 20
     height: 20
-    clip: true
     color: "transparent"
 
     Shape {
-        id: icon
+            id: icon
 
-        width: 20
-        height: 20
+            width: 20
+            height: 20
+            anchors.centerIn: parent
+            scale: Math.min(parent.width / 20, parent.height / 20)
+            antialiasing: true
+            preferredRendererType: Shape.CurveRenderer
 
-        anchors.centerIn: parent
-        scale: Math.min(parent.width / 20, parent.height / 20)
-        antialiasing: true
-        preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                id: icon_ShapePath0
 
-        ShapePath {
-            id: icon_ShapePath0
-
-            fillColor: "transparent"
-            fillRule: ShapePath.WindingFill
-            strokeColor: monitor.currentTokens.colors.greenColor
-            strokeWidth: 1.67
+                fillColor: "transparent"
+                fillRule: ShapePath.WindingFill
+                strokeColor: monitor.currentTokens.colors.greenColor
+                strokeWidth: 1.67
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
 
             PathSvg {
                 id: icon_ShapePath0_PathSvg0
