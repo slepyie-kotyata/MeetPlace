@@ -666,6 +666,29 @@ Rectangle {
                 ControlsButtonCallBar {
                     id: addUserButton
                     isDarkMode: videoCallScreen.isDarkMode
+                    enabled: Call.roomJoined && Call.roomId !== ""
+                    onClicked: {
+                        if (Call.copyRoomCode())
+                            copyConfirmation.show(qsTr("Код комнаты скопирован"), 2000)
+                    }
+
+                    ToolTip {
+                        id: copyConfirmation
+                        x: (addUserButton.width - width) / 2
+                        y: -height - 8
+                        font.family: "Inter"
+                        font.pixelSize: 12
+                        contentItem: Text {
+                            text: copyConfirmation.text
+                            font: copyConfirmation.font
+                            color: videoCallScreen.currentTokens.colors.textColor
+                        }
+                        background: Rectangle {
+                            radius: 8
+                            color: videoCallScreen.currentTokens.colors.panelColor
+                            border.color: videoCallScreen.currentTokens.colors.borderColor
+                        }
+                    }
 
                     iconComponent: Component {
                         User_plus { isDarkMode: videoCallScreen.isDarkMode }
