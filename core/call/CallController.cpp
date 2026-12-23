@@ -19,6 +19,8 @@
 
 // ОСТАВЬ НАДЕЖДУ ВСЯК СЮДА ВХОДЯЩИЙ
 
+// TODO: перевести ошибки на русский
+
 namespace {
 constexpr const char *WS_URL = "wss://meetplace.enjine.ru/ws";
 }
@@ -45,10 +47,18 @@ CallController::CallController(const QUrl &url, AuthClient *authClient, QObject 
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
     peerManager = new PeerManager(this);
+    chatController = new ChatController(this);
     networkManager = new QNetworkAccessManager(this);
 
-    if (authClient)
+    if (authClient) {
+        chatController->setUsername(authClient->username());
+        connect(authClient, &AuthClient::profileChanged, this, [this] {
+            if (this->authClient) {
+                chatController->setUsername(this->authClient->username());
+            }
+        });
         connect(authClient, &AuthClient::sessionEnding, this, &CallController::leaveCall);
+    }
     connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
@@ -56,6 +66,7 @@ CallController::CallController(const QUrl &url, AuthClient *authClient, QObject 
     connect(peerManager, &PeerManager::localIceCandidateReady, this, &CallController::handleLocalIceCandidateReady);
     connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);
     connect(peerManager, &PeerManager::peerError, this, &CallController::handlePeerError);
+    connect(peerManager, &PeerManager::peerClosing, chatController, &ChatController::removePeer);
 };
 
 void CallController::handleMessage(const QJsonObject &message) {
@@ -247,6 +258,7 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
 
     peerStates[peerId] = "new";
     updatePeerConnectionState();
+    chatController->preparePeer(peerId, connection, initiateOffer);
     if (initiateOffer) {
         peerManager->createOffer(peerId);
     }
@@ -312,6 +324,7 @@ void CallController::handleSocketDisconnected() {
 
 void CallController::clearPeerConnections() {
     const auto peerIds = peerStates.keys();
+    chatController->clear();
     peerManager->closeAll();
     for (const QString &peerId : peerIds) {
         peerModel->removePeer(peerId);

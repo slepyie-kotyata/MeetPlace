@@ -2,6 +2,7 @@
 #define CALLCONTROLLER_H
 
 #include "call/PeerManager.h"
+#include "chat/ChatController.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QObject>
@@ -24,6 +25,7 @@ class CallController : public QObject {
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
     Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
     Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
+    Q_PROPERTY(ChatController *chat READ chat CONSTANT)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -51,6 +53,9 @@ class CallController : public QObject {
     }
     QAbstractItemModel *participants() const {
         return peerModel;
+    }
+    ChatController *chat() const {
+        return chatController;
     }
     Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
@@ -87,6 +92,7 @@ class CallController : public QObject {
     SignalClient *sigClient;
     PeerManager *peerManager;
     PeerModel *peerModel;
+    ChatController *chatController;
     QNetworkAccessManager *networkManager;
     QPointer<QNetworkReply> createRoomReply;
     QPointer<QNetworkReply> turnReply;

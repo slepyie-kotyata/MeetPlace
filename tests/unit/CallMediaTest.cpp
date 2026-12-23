@@ -4,6 +4,7 @@
 #include "call/CallController.h"
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
+#include "models/ChatModel.h"
 
 #include <QImage>
 #include <QJsonArray>
@@ -21,13 +22,13 @@ namespace {
 class TurnFixture {
   public:
     bool start() {
-        juice_server_credentials_t credentials{"loopback", "fixture-only", 8};
+        juice_server_credentials_t credentials{"loopback", "fixture-only", 20};
         juice_server_config_t config{};
         config.bind_address = "127.0.0.1";
         config.external_address = "127.0.0.1";
         config.credentials = &credentials;
         config.credentials_count = 1;
-        config.max_allocations = 8;
+        config.max_allocations = 20;
         config.realm = "MeetPlace test";
         turn.reset(juice_server_create(&config));
         if (!turn || juice_server_get_port(turn.get()) == 0)
@@ -102,6 +103,78 @@ class SignalingFixture : public QWebSocketServer {
 class CallMediaTest : public QObject {
     Q_OBJECT
   private slots:
+    void chatMesh() {
+        TurnFixture backend;
+        QVERIFY(backend.start());
+        SignalingFixture fixture({"a", "b", "c", "d"});
+        QVERIFY(fixture.listen(QHostAddress::LocalHost));
+        const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
+        AuthClient authA(backend.authConfig("a")), authB(backend.authConfig("b")),
+                   authC(backend.authConfig("c")), authD(backend.authConfig("d"));
+        for (auto *auth : {&authA, &authB, &authC, &authD}) {
+            auth->login("test@example.com", "password");
+            QTRY_VERIFY(auth->authenticated());
+        }
+        CallController a(url, &authA), b(url, &authB), c(url, &authC), d(url, &authD);
+        QSignalSpy errors(a.chat(), &ChatController::errorOccurred);
+        QVERIFY(!a.chat()->sendMessage("no peers"));
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(!a.chat()->sendMessage(QString(501, 'x')));
+        QCOMPARE(errors.size(), 2);
+        a.joinRoom("chat-test-room");
+        QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
+        b.joinRoom("chat-test-room");
+        QTRY_COMPARE_WITH_TIMEOUT(b.getState(), CallController::Connected, 15000);
+        c.joinRoom("chat-test-room");
+        QTRY_COMPARE_WITH_TIMEOUT(c.getState(), CallController::Connected, 15000);
+        d.joinRoom("chat-test-room");
+        QTRY_COMPARE_WITH_TIMEOUT(d.getState(), CallController::Connected, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(a.participants()->rowCount(), 3, 10000);
+        QTest::qWait(1500); // PeerConnection being connected precedes DataChannel opening.
+        errors.clear();
+        QVERIFY(a.chat()->sendMessage("Привет"));
+        for (auto *call : {&a, &b, &c, &d}) {
+            QTRY_COMPARE_WITH_TIMEOUT(call->chat()->messages()->rowCount(), 1, 10000);
+            auto *model = call->chat()->messages();
+            QCOMPARE(model->data(model->index(0, 0), ChatModel::TextRole).toString(), QStringLiteral("Привет"));
+            QCOMPARE(model->data(model->index(0, 0), ChatModel::IsOwnRole).toBool(), call == &a);
+            QCOMPARE(model->data(model->index(0, 0), ChatModel::IdRole),
+                     a.chat()->messages()->data(a.chat()->messages()->index(0, 0), ChatModel::IdRole));
+        }
+        QVERIFY(errors.isEmpty());
+        // One peer remains in the room but its channel to the sender is closed.
+        a.chat()->removePeer("d");
+        QVERIFY(a.chat()->sendMessage(QString(500, 'x')));
+        QTRY_COMPARE_WITH_TIMEOUT(b.chat()->messages()->rowCount(), 2, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(c.chat()->messages()->rowCount(), 2, 10000);
+        QVERIFY(errors.isEmpty());
+        QCOMPARE(d.chat()->messages()->rowCount(), 1);
+        d.leaveCall();
+        QCOMPARE(d.chat()->messages()->rowCount(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(a.participants()->rowCount(), 2, 10000);
+        d.joinRoom("chat-test-room");
+        QTRY_COMPARE_WITH_TIMEOUT(d.getState(), CallController::Connected, 15000);
+        QTest::qWait(300);
+        QCOMPARE(d.chat()->messages()->rowCount(), 0);
+        d.leaveCall();
+        a.leaveCall();
+        b.leaveCall();
+        c.leaveCall();
+    }
+
+    void chatModelDeduplicates() {
+        ChatModel model;
+        QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
+        const ChatMessage message{"id", "text", 123, "name", false};
+        QVERIFY(model.addMessage(message));
+        QVERIFY(!model.addMessage(message));
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(inserted.size(), 1);
+        model.clear();
+        QCOMPARE(model.rowCount(), 0);
+        QVERIFY(model.addMessage(message));
+    }
+
     void multipleRemoteVideoOutputs() {
         TurnFixture backend;
         QVERIFY(backend.start());

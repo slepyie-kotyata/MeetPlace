@@ -18,6 +18,8 @@ media/VideoFrameConverter.h media/VideoFrameConverter.cpp
 media/LatestVideoFrame.h media/LatestVideoFrame.cpp
 media/PcmConverter.h media/PcmConverter.cpp
 models/PeerModel.h models/PeerModel.cpp
+models/ChatModel.h models/ChatModel.cpp
+chat/ChatController.h chat/ChatController.cpp
 call/PeerManager.h call/PeerManager.cpp)
 
 target_sources(core PRIVATE
