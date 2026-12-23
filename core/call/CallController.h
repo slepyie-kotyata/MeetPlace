@@ -2,10 +2,12 @@
 #define CALLCONTROLLER_H
 
 #include "call/PeerManager.h"
+#include "chat/ChatController.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QUrl>
 #include <qobject.h>
@@ -26,6 +28,7 @@ class CallController : public QObject {
     Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
     Q_PROPERTY(bool roomJoined READ isRoomJoined NOTIFY roomJoinedChanged)
     Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
+    Q_PROPERTY(ChatController *chat READ chat CONSTANT)
   signals:
     // для аудио и видео движка
     void micToggleRequested(bool enable);
@@ -65,6 +68,9 @@ class CallController : public QObject {
     QAbstractItemModel *participants() const {
         return peerModel;
     }
+    ChatController *chat() const {
+        return chatController;
+    }
     Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
     Q_INVOKABLE bool copyRoomCode() const;
@@ -87,7 +93,7 @@ class CallController : public QObject {
     void handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp);
     void handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid);
     void handlePeerStateChanged(const QString &peerId, const QString &state);
-    void handlePeerError(const QString &peerId, const QString &message);
+    void handlePeerConnectionFailed(const QString &peerId, PeerManager::Failure failure);
 
   private:
     QString id;
@@ -102,11 +108,13 @@ class CallController : public QObject {
     SignalClient *sigClient;
     PeerManager *peerManager;
     PeerModel *peerModel;
+    ChatController *chatController;
     QNetworkAccessManager *networkManager;
     QPointer<QNetworkReply> createRoomReply;
     QPointer<QNetworkReply> turnReply;
     QPointer<AuthClient> authClient;
     QHash<QString, QString> peerStates;
+    QSet<QString> reportedPeerErrors;
     bool intentionalLeave = false;
     bool roomJoined = false;
 
@@ -125,6 +133,7 @@ class CallController : public QObject {
     void sendMediaState(const QString &media, bool enabled);
     void clearPeerConnections();
     void updatePeerConnectionState();
+    void reportPeerError(const QString &peerId, const QString &code, const QString &message);
     bool configureTurn(const QJsonObject &credentials);
     // статус
     void setState(ConnState state);

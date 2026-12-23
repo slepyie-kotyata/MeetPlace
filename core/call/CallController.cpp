@@ -47,17 +47,28 @@ CallController::CallController(const QUrl &url, AuthClient *authClient, QObject 
     peerModel = new PeerModel(this);
     sigClient = new SignalClient(this);
     peerManager = new PeerManager(this);
+    chatController = new ChatController(this);
     networkManager = new QNetworkAccessManager(this);
 
-    if (authClient)
+    if (authClient) {
+        chatController->setUsername(authClient->username());
+        connect(authClient, &AuthClient::profileChanged, this, [this] {
+            if (this->authClient) {
+                chatController->setUsername(this->authClient->username());
+            }
+        });
         connect(authClient, &AuthClient::sessionEnding, this, &CallController::leaveCall);
+    }
     connect(sigClient, &SignalClient::socketDisconnected, this, &CallController::handleSocketDisconnected);
     connect(sigClient, &SignalClient::socketError, this, &CallController::handleError);
     connect(sigClient, &SignalClient::messageReceived, this, &CallController::handleMessage);
     connect(peerManager, &PeerManager::localDescriptionReady, this, &CallController::handleLocalDescriptionReady);
     connect(peerManager, &PeerManager::localIceCandidateReady, this, &CallController::handleLocalIceCandidateReady);
     connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);
-    connect(peerManager, &PeerManager::peerError, this, &CallController::handlePeerError);
+    connect(peerManager, &PeerManager::peerError, this,
+            [](const QString &peerId, const QString &detail) { qWarning() << "Peer error:" << peerId << detail; });
+    connect(peerManager, &PeerManager::peerConnectionFailed, this, &CallController::handlePeerConnectionFailed);
+    connect(peerManager, &PeerManager::peerClosing, chatController, &ChatController::removePeer);
 };
 
 void CallController::handleMessage(const QJsonObject &message) {
@@ -138,6 +149,7 @@ void CallController::handlePeerLeft(const QString &peerId, const QJsonObject &me
         return;
     peerManager->removePeer(peerId);
     peerStates.remove(peerId);
+    reportedPeerErrors.remove(peerId);
     peerModel->removePeer(peerId);
     updatePeerConnectionState();
     emit peerLeft(peerId);
@@ -208,18 +220,30 @@ void CallController::handleServerError(const QJsonObject &message) {
     setRoomJoined(false);
     clearPeerConnections();
     setState(Error);
-    QString code = message.value("code").toString();
-    QString msg = message.value("message").toString();
-    emit errorOccurred(code, msg);
+    const QString code = message.value("code").toString();
+    const QString detail = message.value("message").toString();
+    qWarning() << "Signaling server error:" << code << detail;
+
+    QString messageText = tr("Внутренняя ошибка сервера.");
+    if (code == "room-full") {
+        messageText = tr("Встреча переполнена.");
+    } else if (code == "peer-already-in-room") {
+        messageText = tr("Вы уже участвуете в этой встрече.");
+    } else if (code == "peer-not-found") {
+        messageText = tr("Не удалось установить соединение с участником.");
+    } else if (code == "room-not-found" || (code == "internal-error" && detail == "room not found")) {
+        messageText = tr("Встреча не найдена.");
+    }
+    emit errorOccurred(code, messageText);
 }
 
 void CallController::handleError(const QString &errorStr) {
-    if (intentionalLeave)
+    if (intentionalLeave || connState == Error)
         return;
     setRoomJoined(false);
     clearPeerConnections();
-    emit errorOccurred("socket_error", errorStr);
     setState(Error);
+    emit errorOccurred("socket_error", errorStr);
 };
 
 // ЖИЗНЬ ЗВОНКА
@@ -244,11 +268,13 @@ bool CallController::createPeerForParticipant(const QString &peerId, bool initia
     auto connection = peerManager->createPeer(peerId);
     if (!connection) {
         peerStates[peerId] = "failed";
+        updatePeerConnectionState();
         return false;
     }
 
     peerStates[peerId] = "new";
     updatePeerConnectionState();
+    chatController->preparePeer(peerId, connection, initiateOffer);
     if (initiateOffer) {
         peerManager->createOffer(peerId);
     }
@@ -261,20 +287,32 @@ void CallController::handlePeerStateChanged(const QString &peerId, const QString
     peerStates[peerId] = state;
     updatePeerConnectionState();
     if (state == "failed")
-        emit errorOccurred("turn_connection_error", tr("Could not connect through TURN. Try joining again."));
+        reportPeerError(peerId, "turn_connection_error",
+                        tr("Не удалось установить соединение с участником. Попробуйте подключиться повторно."));
     if (state == "connected") {
+        reportedPeerErrors.remove(peerId);
         sendMediaState(QStringLiteral("audio"), micEnabled);
         sendMediaState(QStringLiteral("video"), cameraEnabled);
     }
     qDebug() << "Peer state changed:" << peerId << state;
 };
 
-void CallController::handlePeerError(const QString &peerId, const QString &message) {
+void CallController::handlePeerConnectionFailed(const QString &peerId, PeerManager::Failure failure) {
     if (peerStates.contains(peerId))
         peerStates[peerId] = "failed";
     updatePeerConnectionState();
-    emit errorOccurred("peer_error", QString("Peer %1: %2").arg(peerId, message));
+    const QString message = failure == PeerManager::Failure::MediaPreparation
+                                ? tr("Не удалось настроить звук и видео.")
+                                : tr("Не удалось установить соединение с участником.");
+    reportPeerError(peerId, "peer_error", message);
 };
+
+void CallController::reportPeerError(const QString &peerId, const QString &code, const QString &message) {
+    if (reportedPeerErrors.contains(peerId))
+        return;
+    reportedPeerErrors.insert(peerId);
+    emit errorOccurred(code, message);
+}
 
 void CallController::handleLocalIceCandidateReady(const QString &peerId, const QString &candidate,
                                                   const QString &sdpMid) {
@@ -314,11 +352,13 @@ void CallController::handleSocketDisconnected() {
 
 void CallController::clearPeerConnections() {
     const auto peerIds = peerStates.keys();
+    chatController->clear();
     peerManager->closeAll();
     for (const QString &peerId : peerIds) {
         peerModel->removePeer(peerId);
     }
     peerStates.clear();
+    reportedPeerErrors.clear();
 };
 
 void CallController::updatePeerConnectionState() {
@@ -362,12 +402,20 @@ void CallController::createRoom() {
         const auto document = QJsonDocument::fromJson(reply->readAll());
         reply->deleteLater();
         if (!success) {
-            emit errorOccurred("create_room_error", "Failed to create a room.");
+            qWarning() << "Room creation failed:" << status << reply->error() << reply->errorString();
+            if (status == 401) {
+                emit errorOccurred("create_room_error", tr("Срок действия сессии истёк. Войдите снова."));
+            } else if (status == 0) {
+                emit errorOccurred("create_room_error", tr("Не удалось подключиться к серверу."));
+            } else {
+                emit errorOccurred("create_room_error", tr("Не удалось создать встречу."));
+            }
             return;
         }
         const auto room = document.object().value("room_id").toString().trimmed();
         if (!document.isObject() || room.isEmpty()) {
-            emit errorOccurred("server_error", "The server returned an invalid room ID.");
+            qWarning() << "The server returned an invalid room ID";
+            emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
             return;
         }
         joinRoom(room);
@@ -385,7 +433,7 @@ void CallController::joinRoom(const QString &roomId) {
     if (createRoomReply || turnReply || (connState != Idle && connState != Disconnected && connState != Error))
         return;
     if (!authClient || !authClient->authenticated()) {
-        emit errorOccurred("turn_session_error", tr("Sign in to join the call."));
+        emit errorOccurred("turn_session_error", tr("Войдите в аккаунт, чтобы присоединиться к встрече."));
         return;
     }
     if (sigClient->isActive()) {
@@ -416,15 +464,26 @@ void CallController::joinRoom(const QString &roomId) {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError || status != 200 ||
             !configureTurn(QJsonDocument::fromJson(reply->readAll()).object())) {
+            if (reply->error() != QNetworkReply::NoError || status != 200) {
+                qWarning() << "TURN credentials request failed:" << status << reply->error() << reply->errorString();
+            } else {
+                qWarning() << "The server returned invalid TURN credentials";
+            }
             setState(Error);
-            emit errorOccurred("turn_credentials_error",
-                               tr("Could not get valid TURN credentials. Try joining again."));
+            if (status == 401) {
+                emit errorOccurred("turn_session_error", tr("Срок действия сессии истёк. Войдите снова."));
+            } else if (status == 0) {
+                emit errorOccurred("turn_credentials_error", tr("Не удалось подключиться к серверу."));
+            } else {
+                emit errorOccurred("turn_credentials_error",
+                                   tr("Не удалось подключиться к встрече. Попробуйте ещё раз."));
+            }
             return;
         }
 
         if (!authClient || !authClient->authenticated()) {
             setState(Error);
-            emit errorOccurred("turn_session_error", tr("Sign in to join the call."));
+            emit errorOccurred("turn_session_error", tr("Войдите в аккаунт, чтобы присоединиться к встрече."));
             return;
         }
         QUrl url(signalingUrl);

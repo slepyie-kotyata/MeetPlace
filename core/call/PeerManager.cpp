@@ -15,6 +15,11 @@ PeerManager::~PeerManager() {
     closeAll();
 };
 
+void PeerManager::reportFailure(const QString &peerId, const QString &detail, Failure failure) {
+    emit peerError(peerId, detail);
+    emit peerConnectionFailed(peerId, failure);
+}
+
 bool PeerManager::setConfiguration(const rtc::Configuration &configuration) {
     if (!peers.isEmpty())
         return false;
@@ -167,14 +172,15 @@ std::shared_ptr<rtc::PeerConnection> PeerManager::createPeer(const QString &peer
                 return;
             const auto connection = weakConnection.lock();
             if (connection && connection->state() != rtc::PeerConnection::State::Connected)
-                emit peerError(peerId, QStringLiteral("Peer connection timed out"));
+                reportFailure(peerId, QStringLiteral("Peer connection timed out"));
         });
     } catch (const std::exception &e) {
+        qWarning() << "Failed to create peer:" << peerId << e.what();
         if (connection) {
             connection->close();
         }
 
-        emit peerError(peerId, QStringLiteral("Failed to create peer"));
+        reportFailure(peerId, QStringLiteral("Failed to create peer"));
         return nullptr;
     }
     return connection;
@@ -209,12 +215,13 @@ void PeerManager::createOffer(const QString &peerId) {
 
     try {
         if (prepareMedia && !prepareMedia(peerId, it->connection, true)) {
-            emit peerError(peerId, QStringLiteral("Media preparation failed"));
+            reportFailure(peerId, QStringLiteral("Media preparation failed"), Failure::MediaPreparation);
             return;
         }
         it->connection->setLocalDescription(rtc::Description::Type::Offer);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to create offer"));
+        qWarning() << "Failed to create offer for peer" << peerId << e.what();
+        reportFailure(peerId, QStringLiteral("Failed to create offer"));
     }
 };
 
@@ -238,12 +245,13 @@ void PeerManager::handleOffer(const QString &peerId, const QString &sdp) {
             return;
         }
         if (prepareMedia && !prepareMedia(peerId, connection, false)) {
-            emit peerError(peerId, QStringLiteral("Media preparation failed"));
+            reportFailure(peerId, QStringLiteral("Media preparation failed"), Failure::MediaPreparation);
             return;
         }
         connection->setLocalDescription(rtc::Description::Type::Answer);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to handle offer"));
+        qWarning() << "Failed to handle offer from peer" << peerId << e.what();
+        reportFailure(peerId, QStringLiteral("Failed to handle offer"));
     }
 };
 
@@ -264,7 +272,8 @@ void PeerManager::handleAnswer(const QString &peerId, const QString &sdp) {
         it->remoteDescriptionSet = true;
         flushPendingIce(peerId);
     } catch (const std::exception &e) {
-        emit peerError(peerId, QStringLiteral("Failed to handle answer"));
+        qWarning() << "Failed to handle answer from peer" << peerId << e.what();
+        reportFailure(peerId, QStringLiteral("Failed to handle answer"));
     }
 };
 
@@ -288,6 +297,7 @@ void PeerManager::handleIce(const QString &peerId, const QString &candidate, con
     try {
         it->connection->addRemoteCandidate(rtc::Candidate(candidate.toStdString(), sdpMid.toStdString()));
     } catch (const std::exception &e) {
+        qWarning() << "Failed to add remote ICE candidate for peer" << peerId << e.what();
         emit peerError(peerId, QStringLiteral("Failed to add remote ICE candidate"));
     }
 };
@@ -306,6 +316,7 @@ void PeerManager::flushPendingIce(const QString &peerId) {
         try {
             connection->addRemoteCandidate(rtc::Candidate(ice.candidate.toStdString(), ice.sdpMid.toStdString()));
         } catch (const std::exception &e) {
+            qWarning() << "Failed to add queued ICE candidate for peer" << peerId << e.what();
             errors.append(QStringLiteral("Failed to add queued ICE candidate"));
         }
     }
