@@ -11,7 +11,6 @@
 
 #include <QElapsedTimer>
 #include <QImage>
-#include <QPainter>
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QThreadPool>
@@ -246,13 +245,8 @@ struct CallMedia::Impl {
             report(QStringLiteral("Кадр камеры недоступен для кодирования"));
             return;
         }
-        const auto scaled = image.scaled(Width, Height, Qt::KeepAspectRatio, Qt::FastTransformation);
-        QImage owned(Width, Height, QImage::Format_RGBA8888);
-        owned.fill(Qt::black);
-        {
-            QPainter painter(&owned);
-            painter.drawImage((Width - scaled.width()) / 2, (Height - scaled.height()) / 2, scaled);
-        }
+        const auto scaled = image.scaled(Width, Height, Qt::KeepAspectRatioByExpanding, Qt::FastTransformation);
+        auto owned = scaled.copy((scaled.width() - Width) / 2, (scaled.height() - Height) / 2, Width, Height);
         const auto timestamp = static_cast<quint32>(lastCapture * 90); // миллисекунды в такты RTP (90 кГц)
         if (lastCapture - lastKeyframe >= 1000) {
             encoder->keyframe = true;
