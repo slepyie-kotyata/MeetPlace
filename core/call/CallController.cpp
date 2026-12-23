@@ -3,7 +3,9 @@
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
+#include <QClipboard>
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -493,6 +495,14 @@ void CallController::joinRoom(const QString &roomId) {
     setState(Connecting);
 }
 
+bool CallController::copyRoomCode() const {
+    if (!roomJoined || currentRoomId.isEmpty())
+        return false;
+
+    QGuiApplication::clipboard()->setText(currentRoomId);
+    return true;
+}
+
 bool CallController::configureTurn(const QJsonObject &credentials) {
     const auto username = credentials.value("username").toString();
     const auto password = credentials.value("credential").toString();
@@ -571,9 +581,19 @@ void CallController::toggleCamera() {
 
 void CallController::micToggleConfirmed(bool enable) {
     micEnabled = enable;
+    if (!enable)
+        setSpeaking(false);
     emit micEnabledChanged(micEnabled);
     sendMediaState(QStringLiteral("audio"), enable);
 };
+
+void CallController::setSpeaking(bool active) {
+    active = active && micEnabled;
+    if (speaking == active)
+        return;
+    speaking = active;
+    emit speakingChanged();
+}
 
 void CallController::cameraToggleConfirmed(bool enable) {
     cameraEnabled = enable;

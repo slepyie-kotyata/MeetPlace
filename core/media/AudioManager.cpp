@@ -3,6 +3,7 @@
 #include <QMediaDevices>
 #include <QMediaFormat>
 #include <QPermissions>
+#include <QSettings>
 
 #include <QGuiApplication>
 
@@ -20,6 +21,9 @@ QAudioDevice findDevice(const QList<QAudioDevice> &devices, const QString &id) {
 
 AudioManager::AudioManager(QObject *parent)
     : QObject(parent), m_devices(new QMediaDevices(this)), m_timer(new QTimer(this)) {
+    const float threshold = QSettings().value(QStringLiteral("audio/inputThreshold"), 0.0).toFloat();
+    if (std::isfinite(threshold))
+        m_inputThreshold = std::clamp(threshold, 0.0f, 1.0f);
     refreshDeviceLists();
     connect(m_devices, &QMediaDevices::audioInputsChanged, this, &AudioManager::handleInputsChanged);
     connect(m_devices, &QMediaDevices::audioOutputsChanged, this, [this] {
@@ -45,6 +49,17 @@ AudioManager::AudioManager(QObject *parent)
                 emit pcmAvailable(QByteArray(buf, n), format);
         }
     });
+}
+
+void AudioManager::setInputThreshold(float threshold) {
+    if (!std::isfinite(threshold))
+        return;
+    threshold = std::clamp(threshold, 0.0f, 1.0f);
+    if (m_inputThreshold == threshold)
+        return;
+    m_inputThreshold = threshold;
+    QSettings().setValue(QStringLiteral("audio/inputThreshold"), threshold);
+    emit inputThresholdChanged();
 }
 
 void AudioManager::selectInput(const QString &deviceId) {

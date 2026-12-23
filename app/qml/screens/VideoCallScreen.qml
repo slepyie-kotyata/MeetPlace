@@ -29,6 +29,7 @@ Rectangle {
             required property string peerId
             required property string name
             required property bool isMicOn
+            required property bool isSpeaking
             required property bool isCameraOn
         }
     }
@@ -45,36 +46,114 @@ Rectangle {
 
     Dialog {
         id: callError
+
         property string message: ""
         property bool canRetry: false
+
         anchors.centerIn: parent
-        width: Math.min(360, videoCallScreen.width - 32)
+
+        width: Math.min(400, videoCallScreen.width - 32)
+        height: contentColumn.implicitHeight + 40
+
         modal: true
-        title: qsTr("Ошибка звонка")
-        footer: DialogButtonBox {
-            Button {
-                text: callError.canRetry ? qsTr("Повторить") : qsTr("ОК")
-                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+        padding: 20
+        closePolicy: Popup.NoAutoClose
+
+        background: Rectangle {
+            color: videoCallScreen.currentTokens.colors.panelColor
+            radius: 12
+            border.color: videoCallScreen.currentTokens.colors.borderColor
+            border.width: 1
+        }
+
+        contentItem: ColumnLayout {
+            id: contentColumn
+
+            spacing: 16
+
+            Label {
+                text: qsTr("Ошибка звонка")
+
+                Layout.fillWidth: true
+
+                color: videoCallScreen.currentTokens.colors.textColor
+                font.family: "Inter"
+                font.pixelSize: 20
+                font.weight: Font.Medium
+
+                wrapMode: Text.Wrap
             }
-            Button {
-                text: qsTr("Отмена")
-                visible: callError.canRetry
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+
+            Label {
+                text: callError.message
+                textFormat: Text.PlainText
+
+                Layout.fillWidth: true
+
+                color: videoCallScreen.currentTokens.colors.subtextColor
+                font.family: "Inter"
+                font.pixelSize: 14
+
+                wrapMode: Text.Wrap
+            }
+
+            Item {
+                Layout.fillWidth: true
+                height: 4
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                CallErrorButton {
+                    text: callError.canRetry ? qsTr("Отмена") : qsTr("Понятно")
+                    onClicked: {
+                        callError.close()
+                        if (!Call.roomJoined)
+                            videoCallScreen.leaveMeetingRequested()
+                    }
+                }
+
+                CallErrorButton {
+                    text: qsTr("Повторить")
+                    visible: callError.canRetry
+                    onClicked: {
+                        callError.close()
+                        Call.joinRoom(Call.roomId)
+                    }
+                }
             }
         }
-        onAccepted: {
-            if (canRetry)
-                Call.joinRoom(Call.roomId)
-        }
-        palette.window: videoCallScreen.currentTokens.colors.panelColor
-        palette.windowText: videoCallScreen.currentTokens.colors.textColor
-        palette.button: videoCallScreen.currentTokens.colors.panelColor
-        palette.buttonText: videoCallScreen.currentTokens.colors.textColor
-        contentItem: Label {
-            text: callError.message
-            textFormat: Text.PlainText
+    }
+
+    component CallErrorButton: Button {
+        id: errorButton
+
+        Layout.preferredWidth: 100
+        Layout.preferredHeight: 44
+
+        contentItem: Text {
+            text: errorButton.text
+
+            font.family: "Inter"
+            font.pixelSize: 14
+            font.weight: Font.Medium
+
             color: videoCallScreen.currentTokens.colors.textColor
-            wrapMode: Text.Wrap
+
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        background: Rectangle {
+            radius: 8
+            color: errorButton.hovered
+                ? Qt.lighter(videoCallScreen.currentTokens.colors.primaryColor, 1.08)
+                : videoCallScreen.currentTokens.colors.primaryColor
         }
     }
 
@@ -242,10 +321,17 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
+            z: 2
 
             enabled: true
             isDarkMode: videoCallScreen.isDarkMode
             onClicked: videoCallScreen.openSettingsRequested("sound")
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: currentTokens.colors.panelColor
+            opacity: 0.50
+            z: 1
         }
     }
 
@@ -298,6 +384,7 @@ Rectangle {
                 isDarkMode: videoCallScreen.isDarkMode
                 visible: videoCallScreen.activeSidePanel === "members"
                 onCloseRequested: videoCallScreen.activeSidePanel = ""
+                myName: Auth.username
             }
         }
 
@@ -386,6 +473,8 @@ Rectangle {
                                 isDarkMode: videoCallScreen.isDarkMode
                                 userName: isLocal ? qsTr("Вы") : (remoteParticipant?.name || qsTr("Собеседник"))
                                 microphoneMuted: isLocal ? !Call.micEnabled : !remoteParticipant?.isMicOn
+                                _currentState: !microphoneMuted && (isLocal ? Call.speaking : remoteParticipant?.isSpeaking)
+                                    ? ParticipantCard.State_1.State_1_Speaking : ParticipantCard.State_1.State_1_Default
                                 videoVisible: isLocal ? CallMedia.localVideoAvailable : remoteVideoAvailable
                                 width: videoCallScreen.participantCellWidth
                                 height: videoCallScreen.participantCellHeight
@@ -527,7 +616,8 @@ Rectangle {
                     iconComponent: Component {
                         MicIcon {
                             isDarkMode: videoCallScreen.isDarkMode
-                            currentState: Call.micEnabled ? MicIcon.State_1.State_1_Active : MicIcon.State_1.State_1_Muted
+                            currentState: !Call.micEnabled ? MicIcon.State_1.State_1_Muted
+                                : Call.speaking ? MicIcon.State_1.State_1_Speaking : MicIcon.State_1.State_1_Active
                         }
                     }
                 }
@@ -547,6 +637,7 @@ Rectangle {
 
                 ControlsButtonCallBar {
                     id: monitorButton
+                    enabled: false
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {
@@ -577,6 +668,29 @@ Rectangle {
                 ControlsButtonCallBar {
                     id: addUserButton
                     isDarkMode: videoCallScreen.isDarkMode
+                    enabled: Call.roomJoined && Call.roomId !== ""
+                    onClicked: {
+                        if (Call.copyRoomCode())
+                            copyConfirmation.show(qsTr("Код комнаты скопирован"), 2000)
+                    }
+
+                    ToolTip {
+                        id: copyConfirmation
+                        x: (addUserButton.width - width) / 2
+                        y: -height - 8
+                        font.family: "Inter"
+                        font.pixelSize: 12
+                        contentItem: Text {
+                            text: copyConfirmation.text
+                            font: copyConfirmation.font
+                            color: videoCallScreen.currentTokens.colors.textColor
+                        }
+                        background: Rectangle {
+                            radius: 8
+                            color: videoCallScreen.currentTokens.colors.panelColor
+                            border.color: videoCallScreen.currentTokens.colors.borderColor
+                        }
+                    }
 
                     iconComponent: Component {
                         User_plus { isDarkMode: videoCallScreen.isDarkMode }

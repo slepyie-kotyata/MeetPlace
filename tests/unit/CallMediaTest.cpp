@@ -5,6 +5,7 @@
 #include "media/AudioManager.h"
 #include "media/LocalCameraManager.h"
 #include "models/ChatModel.h"
+#include "media/OpusFrameEncoder.h"
 
 #include <QImage>
 #include <QJsonArray>
@@ -15,7 +16,9 @@
 #include <QTest>
 #include <QUrlQuery>
 #include <QWebSocketServer>
+#include <cmath>
 #include <juice/juice.h>
+#include <numbers>
 #include <utility>
 
 namespace {
@@ -175,6 +178,41 @@ class CallMediaTest : public QObject {
         model.clear();
         QCOMPARE(model.rowCount(), 0);
         QVERIFY(model.addMessage(message));
+    void microphoneThresholdHoldsAndSkipsQuietFrames() {
+        OpusFrameEncoder encoder;
+        std::array<std::int16_t, OpusCodec::FrameSamples> quiet, loud;
+        quiet.fill(200);
+        loud.fill(4000);
+        constexpr float threshold = 0.05f;
+
+        auto frames = encoder.push(quiet, threshold);
+        QCOMPARE(frames.size(), 1u);
+        QVERIFY(frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
+
+        frames = encoder.push(loud, threshold);
+        QCOMPARE(frames.size(), 1u);
+        QVERIFY(!frames.front().packet.empty());
+        QVERIFY(frames.front().speaking);
+
+        for (int i = 0; i < 13; ++i) {
+            frames = encoder.push(quiet, threshold);
+            QCOMPARE(frames.size(), 1u);
+            QVERIFY(!frames.front().packet.empty());
+            QVERIFY(frames.front().speaking);
+        }
+        frames = encoder.push(quiet, threshold);
+        QVERIFY(frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
+
+        frames = encoder.push(loud, threshold);
+        QVERIFY(!frames.front().packet.empty());
+        QCOMPARE(frames.front().timestamp, 16u * OpusCodec::FrameSamples);
+
+        OpusFrameEncoder unfiltered;
+        frames = unfiltered.push(quiet);
+        QVERIFY(!frames.front().packet.empty());
+        QVERIFY(!frames.front().speaking);
     }
 
     void multipleRemoteVideoOutputs() {
@@ -206,7 +244,7 @@ class CallMediaTest : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(c.getState(), CallController::Connected, 15000);
         b.cameraToggleConfirmed(true);
         c.cameraToggleConfirmed(true);
-        QImage blue(160, 120, QImage::Format_RGBA8888), red(160, 120, QImage::Format_RGBA8888);
+        QImage blue(320, 180, QImage::Format_RGBA8888), red(120, 160, QImage::Format_RGBA8888);
         blue.fill(Qt::blue);
         red.fill(Qt::red);
         for (int i = 0; i < 100 && (!outputB.videoFrame().isValid() || !outputC.videoFrame().isValid()); ++i) {
@@ -216,10 +254,16 @@ class CallMediaTest : public QObject {
         }
         QVERIFY(outputB.videoFrame().isValid());
         QVERIFY(outputC.videoFrame().isValid());
-        const QColor bColor = outputB.videoFrame().toImage().pixelColor(80, 60);
-        const QColor cColor = outputC.videoFrame().toImage().pixelColor(80, 60);
-        QVERIFY(bColor.blue() > bColor.red());
-        QVERIFY(cColor.red() > cColor.blue());
+        const auto blueFrame = outputB.videoFrame().toImage();
+        const auto redFrame = outputC.videoFrame().toImage();
+        QCOMPARE(blueFrame.size(), QSize(160, 120));
+        QCOMPARE(redFrame.size(), QSize(160, 120));
+        for (const auto &point : {QPoint(0, 0), QPoint(80, 60), QPoint(159, 119)}) {
+            const QColor bColor = blueFrame.pixelColor(point);
+            const QColor cColor = redFrame.pixelColor(point);
+            QVERIFY(bColor.blue() > 100 && bColor.blue() > bColor.red());
+            QVERIFY(cColor.red() > 100 && cColor.red() > cColor.blue());
+        }
         b.cameraToggleConfirmed(false);
         QTRY_VERIFY(!mediaA.remoteVideoAvailableForPeer("b"));
         QVERIFY(!outputB.videoFrame().isValid());
@@ -319,6 +363,22 @@ class CallMediaTest : public QObject {
             QVERIFY(mediaB.localVideoAvailable());
             QVERIFY(mediaA.remoteVideoAvailable());
             QVERIFY(mediaB.remoteVideoAvailable());
+
+            QVERIFY(!a.isSpeaking());
+            QVERIFY(!remoteState(b, PeerModel::SpeakingRole));
+            std::array<std::int16_t, OpusCodec::FrameSamples> tone;
+            for (std::size_t i = 0; i < tone.size(); ++i)
+                tone[i] = static_cast<std::int16_t>(8000 * std::sin(2 * std::numbers::pi * i / 120));
+            const QByteArray voice(reinterpret_cast<const char *>(tone.data()), sizeof(tone));
+            for (int i = 0; i < 5; ++i) {
+                emit audioB.pcmAvailable(voice, format);
+                QTest::qWait(20);
+            }
+            QVERIFY(b.isSpeaking());
+            QTRY_VERIFY(remoteState(a, PeerModel::SpeakingRole));
+            QTRY_VERIFY(!remoteState(a, PeerModel::SpeakingRole));
+            QVERIFY(!b.isSpeaking());
+
             b.micToggleConfirmed(false);
             b.cameraToggleConfirmed(false);
             QTRY_VERIFY(!remoteState(a, PeerModel::MicRole));

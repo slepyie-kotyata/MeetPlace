@@ -11,7 +11,7 @@ Rectangle {
                                       ? Tokens.Dark_mode
                                       : Tokens.Light_mode
 
-    property string roomId: ""
+    property alias roomText: roomInput.text
 
     signal joinRequested(string room)
     signal closeRequested()
@@ -24,17 +24,32 @@ Rectangle {
     radius: 12
     clip: true
 
-    color: joinWindow.currentTokens.colors.panelColor
+    color: joinWindow.currentTokens.colors.primaryColor
+
+    MouseArea {
+            anchors.fill: parent
+            z: 0
+        }
+
+    Rectangle {
+        anchors.fill: parent
+        color: currentTokens.colors.panelColor
+        opacity: 0.50
+        z: 1
+    }
 
     Item {
         id: contentItem
 
         width: parent.width
         height: 69
+        z: 2
+
 
         anchors.left: parent.left
         anchors.top: parent.top
-        anchors.topMargin: 16
+        anchors.topMargin: 8
+
 
         Text {
             id: titleText
@@ -50,7 +65,7 @@ Rectangle {
 
             font.family: "Inter"
             font.pixelSize: 20
-            font.weight: Font.DemiBold
+            font.weight: Font.Normal
 
             horizontalAlignment: Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
@@ -103,9 +118,6 @@ Rectangle {
                 font.family: "Inter"
                 font.pixelSize: 12
 
-                text: joinWindow.roomId
-                onTextChanged: joinWindow.roomId = text
-
                 clip: true
                 selectByMouse: true
 
@@ -125,16 +137,20 @@ Rectangle {
                              && !roomInput.activeFocus
                 }
 
-                Keys.onReturnPressed: {
+                Keys.onReturnPressed: function(event) {
                     const room = roomInput.text.trim()
-
-                    if (room.length > 0)
+                    if (room.length > 35 && joinButton.enabled) {
+                        event.accepted = true
                         joinWindow.joinRequested(room)
+                    }
                 }
 
-                Keys.onEnterPressed: {
-                    if (roomInput.text.trim().length > 0)
-                        joinWindow.joinRequested(roomInput.text.trim())
+                Keys.onEnterPressed: function(event) {
+                    const room = roomInput.text.trim()
+                    if (room.length > 35 && joinButton.enabled) {
+                            event.accepted = true
+                            joinWindow.joinRequested(room)
+                    }
                 }
             }
 
@@ -158,8 +174,9 @@ Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 104
+        z: 2
 
-        Rectangle {
+        MainButton_Light {
             id: joinButton
 
             width: 146
@@ -168,61 +185,20 @@ Rectangle {
             anchors.left: parent.left
             anchors.leftMargin: 20
 
-            radius: 4
+            isDarkMode: joinWindow.isDarkMode
 
-            color: joinMouseArea.pressed
-                   ? joinWindow.currentTokens.colors.borderColor
-                   : joinWindow.currentTokens.colors.primaryColor
+            enabled: roomInput.text.trim().length > 0
 
-            border.width: joinMouseArea.containsMouse ? 1 : 0
-            border.color: joinWindow.currentTokens.colors.accentColor
+            labelText: qsTr("Присоединиться")
+            labelColor: joinWindow.currentTokens.colors.textColor
 
-            opacity: roomInput.text.trim().length === 0 ? 0.55 : 1.0
+            mainButton_LightColor: joinWindow.currentTokens.colors.primaryColor
 
-            Behavior on border.width {
-                NumberAnimation {
-                    duration: 120
-                }
-            }
+            onClicked: {
+                const room = roomInput.text.trim()
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: 120
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-
-                color: joinWindow.currentTokens.colors.textColor
-
-                font.family: "Inter"
-                font.pixelSize: 14
-
-                text: qsTr("Присоединиться")
-            }
-
-            MouseArea {
-                id: joinMouseArea
-
-                anchors.fill: parent
-
-                hoverEnabled: true
-
-                cursorShape: roomInput.text.trim().length > 0
-                             ? Qt.PointingHandCursor
-                             : Qt.ArrowCursor
-
-                enabled: roomInput.text.trim().length > 0
-
-                onClicked: {
-                    const room = roomInput.text.trim()
-
-                    if (room.length === 0)
-                        return
-
+                if (room.length > 35)
                     joinWindow.joinRequested(room)
-                }
             }
         }
 
@@ -277,6 +253,14 @@ Rectangle {
 
                 onClicked: joinWindow.closeRequested()
             }
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            roomInput.text = ""
+            joinWindow.roomId = ""
+            roomInput.forceActiveFocus()
         }
     }
 }

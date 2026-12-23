@@ -21,6 +21,7 @@ class IncomingAudioSession : public QObject {
     void errorOccurred(const QString &message);
     void audioDropped(qsizetype bytes);
     void frameDecoded(quint32 timestamp);
+    void voiceDetected();
 
   private:
     AudioPlayback playback;

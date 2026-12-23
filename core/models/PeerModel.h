@@ -9,14 +9,14 @@ struct Peer {
     QString name;
     bool isMicOn = false;
     bool isCameraOn = false;
-    // bool isSpeaking = false;
+    bool isSpeaking = false;
     // QVideoSink* videoSink = nullptr;
 };
 
 class PeerModel : public QAbstractListModel {
     Q_OBJECT
   public:
-    enum PeerRoles { PeerIdRole = Qt::UserRole + 1, NameRole, MicRole, CameraRole };
+    enum PeerRoles { PeerIdRole = Qt::UserRole + 1, NameRole, MicRole, CameraRole, SpeakingRole };
     Q_ENUM(PeerRoles)
     PeerModel(QObject *parent = nullptr);
 
@@ -28,6 +28,7 @@ class PeerModel : public QAbstractListModel {
     void removePeer(const QString &peerId);
     void setPeerMic(const QString &peerId, bool micOn);
     void setPeerCamera(const QString &peerId, bool cameraOn);
+    void setPeerSpeaking(const QString &peerId, bool speaking);
 
   private:
     QList<Peer> peers;

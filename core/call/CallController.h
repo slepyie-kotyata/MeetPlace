@@ -23,8 +23,10 @@ class CallController : public QObject {
     Q_ENUM(ConnState)
     Q_PROPERTY(ConnState connState READ getState NOTIFY stateChanged)
     Q_PROPERTY(bool micEnabled READ isMicEnabled NOTIFY micEnabledChanged)
+    Q_PROPERTY(bool speaking READ isSpeaking NOTIFY speakingChanged)
     Q_PROPERTY(bool cameraEnabled READ isCameraEnabled NOTIFY cameraEnabledChanged)
     Q_PROPERTY(QString roomId READ roomId NOTIFY stateChanged)
+    Q_PROPERTY(bool roomJoined READ isRoomJoined NOTIFY roomJoinedChanged)
     Q_PROPERTY(QAbstractItemModel *participants READ participants CONSTANT)
     Q_PROPERTY(ChatController *chat READ chat CONSTANT)
   signals:
@@ -34,6 +36,7 @@ class CallController : public QObject {
     // для QML (насчет нас)
     void stateChanged();
     void micEnabledChanged(bool enabled);
+    void speakingChanged();
     void cameraEnabledChanged(bool enabled);
     void errorOccurred(const QString &code, const QString &message);
     // возможно перенести
@@ -48,7 +51,17 @@ class CallController : public QObject {
                    const QUrl &roomUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru/room")));
     ConnState getState() const;
     bool isMicEnabled() const;
+    bool isSpeaking() const {
+        return speaking;
+    }
+    void setSpeaking(bool active);
+    void setPeerSpeaking(const QString &peerId, bool active) {
+        peerModel->setPeerSpeaking(peerId, active);
+    }
     bool isCameraEnabled() const;
+    bool isRoomJoined() const {
+        return roomJoined;
+    }
     QString roomId() const {
         return currentRoomId;
     }
@@ -60,6 +73,7 @@ class CallController : public QObject {
     }
     Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
+    Q_INVOKABLE bool copyRoomCode() const;
     PeerManager *getPeerManager() const {
         return peerManager;
     }
@@ -89,6 +103,7 @@ class CallController : public QObject {
     QUrl roomUrl;
     ConnState connState;
     bool micEnabled;
+    bool speaking = false;
     bool cameraEnabled;
     SignalClient *sigClient;
     PeerManager *peerManager;

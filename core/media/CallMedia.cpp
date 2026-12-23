@@ -11,7 +11,6 @@
 
 #include <QElapsedTimer>
 #include <QImage>
-#include <QPainter>
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QThreadPool>
@@ -79,6 +78,7 @@ struct RemoteMedia {
     std::shared_ptr<rtc::Track> audio, video;
     std::unique_ptr<OpusTrackSender> audioSender;
     IncomingAudioSession audioSession;
+    QTimer speakingTimeout;
     std::shared_ptr<VideoReceiver> receiver;
     QVideoFrame displayedFrame;
     quint32 videoBase = QRandomGenerator::global()->generate();
@@ -171,6 +171,16 @@ struct CallMedia::Impl {
                          [this](const QString &message) { report(message); });
         QObject::connect(&peer->audioSession, &IncomingAudioSession::frameDecoded, &owner,
                          [this, id](quint32 timestamp) { emit owner.audioFrameDecoded(id, timestamp); });
+        peer->speakingTimeout.setSingleShot(true);
+        peer->speakingTimeout.setTimerType(Qt::PreciseTimer);
+        peer->speakingTimeout.setInterval(OpusFrameEncoder::HoldMilliseconds);
+        QObject::connect(&peer->speakingTimeout, &QTimer::timeout, &owner,
+                         [this, id] { call.setPeerSpeaking(id, false); });
+        QObject::connect(&peer->audioSession, &IncomingAudioSession::voiceDetected, &owner,
+                         [this, id, timer = &peer->speakingTimeout] {
+                             timer->start();
+                             call.setPeerSpeaking(id, true);
+                         });
         peer->audioSession.setVolume(audio.outputVolume());
         peer->audioSession.start(peer->audio, audio.outputDevice());
 
@@ -235,13 +245,8 @@ struct CallMedia::Impl {
             report(QStringLiteral("Кадр камеры недоступен для кодирования"));
             return;
         }
-        const auto scaled = image.scaled(Width, Height, Qt::KeepAspectRatio, Qt::FastTransformation);
-        QImage owned(Width, Height, QImage::Format_RGBA8888);
-        owned.fill(Qt::black);
-        {
-            QPainter painter(&owned);
-            painter.drawImage((Width - scaled.width()) / 2, (Height - scaled.height()) / 2, scaled);
-        }
+        const auto scaled = image.scaled(Width, Height, Qt::KeepAspectRatioByExpanding, Qt::FastTransformation);
+        auto owned = scaled.copy((scaled.width() - Width) / 2, (scaled.height() - Height) / 2, Width, Height);
         const auto timestamp = static_cast<quint32>(lastCapture * 90); // миллисекунды в такты RTP (90 кГц)
         if (lastCapture - lastKeyframe >= 1000) {
             encoder->keyframe = true;
@@ -309,7 +314,7 @@ struct CallMedia::Impl {
         inRoom = active;
         if (active) {
             encoder = std::make_shared<VideoEncoder>();
-            capture.setAudioManager(&audio);
+            capture.setThreshold(audio.inputThreshold());
             drain.start();
         } else {
             drain.stop();
@@ -344,6 +349,7 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
             output->setVideoFrame({});
         state.remoteOutputs.remove(id);
         state.peers.erase(id);
+        state.call.setPeerSpeaking(id, false);
         emit state.owner.remotePeerVideoAvailableChanged(id, false);
         state.remote.setVideoFrame({});
     });
@@ -382,6 +388,12 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
 
     // подтверждение для CallController
     connect(&audio, &AudioManager::micStateChanged, &controller, &CallController::micToggleConfirmed);
+    connect(&controller, &CallController::micEnabledChanged, this, [&state](bool enabled) {
+        state.capture.setAudioManager(enabled && state.inRoom ? &state.audio : nullptr);
+    });
+    connect(&audio, &AudioManager::inputThresholdChanged, this,
+            [&state] { state.capture.setThreshold(state.audio.inputThreshold()); });
+    connect(&state.capture, &AudioCaptureEncoder::speakingChanged, &controller, &CallController::setSpeaking);
     connect(&camera, &LocalCameraManager::cameraStateChanged, &controller, &CallController::cameraToggleConfirmed);
 
     connect(&audio, &AudioManager::mediaErrorOccurred, &controller, &CallController::mediaError);

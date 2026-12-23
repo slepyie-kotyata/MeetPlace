@@ -10,6 +10,11 @@ Rectangle {
     property string mediaError: ""
     readonly property var currentTokens: isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
+    // Нелинейная шкала даёт больше места для настройки тихих сигналов.
+    function levelPosition(level: real): real {
+        return Math.log(1 + 100 * level) / Math.log(101)
+    }
+
     signal tabSelected(string tab)
     signal backRequested()
 
@@ -80,8 +85,8 @@ Rectangle {
             width: 265
 
             anchors.left: microphoneTestButton.left
-            anchors.top: microphoneTestButton.bottom
-            anchors.topMargin: 30
+            anchors.top: microphoneStatus.bottom
+            anchors.topMargin: 20
 
             _currentState: Select_Field.State_1.State_1_Default
             chevron_downIcon_ShapePath0StrokeColor: settingsSound.currentTokens.colors.textColor
@@ -113,18 +118,106 @@ Rectangle {
         id: microphoneTestButton
 
         anchors.left: microphoneVolumeSlider.left
-        anchors.top: microphoneVolumeSlider.bottom
-        anchors.topMargin: 24
+        anchors.top: thresholdSlider.bottom
+        anchors.topMargin: 16
 
         clip: true
         currentProperty_1: AudioManager.metering ? MicrophoneTestButton.Property_1.Property_1_Active : MicrophoneTestButton.Property_1.Property_1_Default
-        inputLevel: AudioManager.inputLevel
 
         isDarkMode: settingsSound.isDarkMode
         onClicked: {
             settingsSound.mediaError = ""
             if (AudioManager.metering) AudioManager.stopMeter()
             else AudioManager.startMeter()
+        }
+    }
+
+    Column {
+        id: microphoneStatus
+
+        anchors.left: microphoneTestButton.left
+        anchors.top: microphoneTestButton.bottom
+        anchors.topMargin: 8
+
+        width: 265
+        spacing: 8
+
+        Text {
+            width: parent.width
+
+            text: !AudioManager.metering
+                  ? qsTr("Проверка не запущена")
+                  : AudioManager.inputThreshold === 0
+                    ? qsTr("Фильтр выключен")
+                    : AudioManager.inputLevel > AudioManager.inputThreshold
+                      ? qsTr("Сигнал выше порога")
+                      : qsTr("Сигнал ниже порога")
+
+            color: settingsSound.currentTokens.colors.subtextColor
+
+            font.family: "Inter"
+            font.pixelSize: 12
+        }
+
+        Rectangle {
+            id: microphoneMeter
+
+            width: parent.width
+            height: 8
+
+            radius: 4
+            clip: true
+
+            color: settingsSound.currentTokens.colors.borderColor
+
+            Rectangle {
+                width: microphoneMeter.width * settingsSound.levelPosition(AudioManager.inputLevel)
+
+                height: parent.height
+                radius: 4
+
+                color: AudioManager.inputLevel > (AudioManager.inputThreshold || 0.02)
+                       ? settingsSound.currentTokens.colors.greenColor
+                       : settingsSound.currentTokens.colors.subtextColor
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: 100
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: AudioManager.inputThreshold > 0
+                x: Math.min(parent.width - width, parent.width * settingsSound.levelPosition(AudioManager.inputThreshold))
+                width: 2
+                height: parent.height
+                color: settingsSound.currentTokens.colors.textColor
+            }
+        }
+
+        Text {
+            width: parent.width
+
+            text: qsTr("Уровень сигнала")
+            color: settingsSound.currentTokens.colors.subtextColor
+
+            font.family: "Inter"
+            font.pixelSize: 11
+        }
+
+        Text {
+            width: parent.width
+
+            text: settingsSound.mediaError
+            visible: text.length > 0
+
+            color: settingsSound.currentTokens.colors.dangerColor
+
+            font.family: "Inter"
+            font.pixelSize: 12
+
+            wrapMode: Text.Wrap
         }
     }
 
@@ -149,6 +242,40 @@ Rectangle {
         handleRadius: 12.42
         handleWidth: 24.84
 
+        isDarkMode: settingsSound.isDarkMode
+    }
+
+    Text {
+        id: thresholdLabel
+        anchors.left: microphoneVolumeSlider.left
+        anchors.top: microphoneVolumeSlider.bottom
+        anchors.topMargin: 12
+        text: qsTr("Порог активации микрофона: %1").arg(AudioManager.inputThreshold === 0
+            ? qsTr("выкл.") : qsTr("%1 %").arg((AudioManager.inputThreshold * 100).toLocaleString(Qt.locale(), 'f', 2)))
+        color: settingsSound.currentTokens.colors.textColor
+        font.family: "Inter"
+        font.pixelSize: 12
+    }
+
+    ControlsSlider {
+        id: thresholdSlider
+        anchors.left: thresholdLabel.left
+        anchors.top: thresholdLabel.bottom
+        anchors.topMargin: 6
+        width: microphoneVolumeSlider.width
+        height: microphoneVolumeSlider.height
+        from: 0
+        to: 1
+        stepSize: 0.01
+        value: settingsSound.levelPosition(AudioManager.inputThreshold)
+        onMoved: AudioManager.inputThreshold = (Math.pow(101, value) - 1) / 100
+        grooveHeight: microphoneVolumeSlider.grooveHeight
+        grooveRadius: microphoneVolumeSlider.grooveRadius
+        grooveWidth: width
+        grooveY: microphoneVolumeSlider.grooveY
+        handleHeight: microphoneVolumeSlider.handleHeight
+        handleRadius: microphoneVolumeSlider.handleRadius
+        handleWidth: microphoneVolumeSlider.handleWidth
         isDarkMode: settingsSound.isDarkMode
     }
 
@@ -190,19 +317,6 @@ Rectangle {
             valueColor: settingsSound.currentTokens.colors.textColor
             valueWidth: 214
         }
-
-    Text {
-        anchors.left: microphoneTestButton.left
-        anchors.top: microphoneTestButton.bottom
-        anchors.topMargin: 4
-        width: 265
-        text: settingsSound.mediaError
-        visible: text.length > 0
-        textFormat: Text.PlainText
-        font.family: "Inter"
-        color: settingsSound.currentTokens.colors.dangerColor
-        wrapMode: Text.Wrap
-    }
 
     ThemeSwitch {
         id: themeSwitch
