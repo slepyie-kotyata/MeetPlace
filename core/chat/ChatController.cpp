@@ -46,8 +46,9 @@ void ChatController::preparePeer(const QString &peerId, const std::shared_ptr<rt
                 }, Qt::QueuedConnection);
             });
         }
-    } catch (const std::exception &) {
-        emit errorOccurred(tr("Could not create chat channel"), peerId);
+    } catch (const std::exception &error) {
+        qWarning() << "Could not create chat channel for peer" << peerId << error.what();
+        emit errorOccurred(tr("Не удалось подключиться к чату."), peerId);
     }
 }
 
@@ -71,7 +72,7 @@ void ChatController::registerChannel(const QString &peerId, const std::shared_pt
 
 bool ChatController::sendMessage(const QString &text) {
     if (text.size() > MaxMessageLength) {
-        emit errorOccurred(tr("Message is too long (maximum 500 characters)."), {});
+        emit errorOccurred(tr("Сообщение не должно превышать %1 символов.").arg(MaxMessageLength), {});
         return false;
     }
     if (text.trimmed().isEmpty()) {
@@ -94,7 +95,7 @@ bool ChatController::sendMessage(const QString &text) {
         }
     }
     if (!sent) {
-        emit errorOccurred(tr("No open chat connection."), {});
+        emit errorOccurred(tr("Не удалось отправить сообщение."), {});
         return false;
     }
     chatModel->addMessage(message);
@@ -104,9 +105,8 @@ bool ChatController::sendMessage(const QString &text) {
 void ChatController::handleIncomingMessage(const QString &peerId, const QString &json) {
     QJsonParseError parseError;
     const auto document = QJsonDocument::fromJson(json.toUtf8(), &parseError);
-    const auto invalid = [this, &peerId] { emit errorOccurred(tr("Invalid chat message."), peerId); };
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        invalid();
+        qWarning() << "Invalid chat JSON or non-object message from peer" << peerId << parseError.errorString();
         return;
     }
     const auto object = document.object();
@@ -119,11 +119,11 @@ void ChatController::handleIncomingMessage(const QString &peerId, const QString 
         !text.isString() || text.toString().trimmed().isEmpty() || !timestamp.isDouble() ||
         !std::isfinite(seconds) || seconds < 0 || seconds > 253402300799.0 || std::floor(seconds) != seconds ||
         !name.isString()) {
-        invalid();
+        qWarning() << "Invalid chat message from peer" << peerId;
         return;
     }
     if (text.toString().size() > MaxMessageLength) {
-        emit errorOccurred(tr("Message is too long (maximum 500 characters)."), peerId);
+        qWarning() << "Incoming chat message exceeds maximum length from peer" << peerId;
         return;
     }
     chatModel->addMessage({QUuid(id.toString()).toString(QUuid::WithoutBraces), text.toString(), static_cast<qint64>(seconds), name.toString(), false});

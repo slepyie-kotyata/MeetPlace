@@ -70,6 +70,7 @@ class CallTest : public QObject {
         controller.createRoom();
         QTRY_COMPARE(errors.size(), 2);
         QCOMPARE(errors.last().at(0).toString(), QStringLiteral("server_error"));
+        QCOMPARE(errors.last().at(1).toString(), QStringLiteral("Внутренняя ошибка сервера."));
         http.delayRoom = true;
         controller.createRoom();
         QTRY_VERIFY(http.delayed);
@@ -144,7 +145,34 @@ class CallTest : public QObject {
         QVERIFY(QMetaObject::invokeMethod(&client, "onMessageReceived",
                                           Q_ARG(QString, QStringLiteral("{\"type\":\"joined\"}"))));
         QCOMPARE(errors.size(), 2);
+        QCOMPARE(errors.first().at(0).toString(), QStringLiteral("Внутренняя ошибка сервера."));
         QCOMPARE(messages.size(), 1);
+    }
+
+    void serverErrorMessages_data() {
+        QTest::addColumn<QString>("code");
+        QTest::addColumn<QString>("detail");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("room full") << QStringLiteral("room-full") << QStringLiteral("room is full (max 4)")
+                                   << QStringLiteral("Встреча переполнена.");
+        QTest::newRow("room missing") << QStringLiteral("internal-error") << QStringLiteral("room not found")
+                                      << QStringLiteral("Встреча не найдена.");
+        QTest::newRow("unknown code") << QStringLiteral("other-error") << QStringLiteral("technical details")
+                                      << QStringLiteral("Внутренняя ошибка сервера.");
+    }
+
+    void serverErrorMessages() {
+        QFETCH(QString, code);
+        QFETCH(QString, detail);
+        QFETCH(QString, expected);
+
+        CallController controller(QUrl(QStringLiteral("ws://127.0.0.1")), nullptr);
+        QSignalSpy errors(&controller, &CallController::errorOccurred);
+        const QJsonObject message{{"type", "error"}, {"code", code}, {"message", detail}};
+        QVERIFY(QMetaObject::invokeMethod(&controller, "handleMessage", Q_ARG(QJsonObject, message)));
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(errors.first().at(0).toString(), code);
+        QCOMPARE(errors.first().at(1).toString(), expected);
     }
 
     void signalingContract() {
@@ -189,6 +217,15 @@ class CallTest : public QObject {
         QCOMPARE(message.value("target_id").toString(), QStringLiteral("remote"));
         QCOMPARE(message.value("payload").toObject().value("sdp").toString(), QStringLiteral("sdp-fixture"));
         QVERIFY(!message.contains("peer_id"));
+
+        QSignalSpy errors(&controller, &CallController::errorOccurred);
+        controller.getPeerManager()->peerError(QStringLiteral("remote"), QStringLiteral("Invalid ICE candidate"));
+        QVERIFY(errors.isEmpty());
+        controller.getPeerManager()->peerStateChanged(QStringLiteral("remote"), QStringLiteral("failed"));
+        controller.getPeerManager()->peerConnectionFailed(QStringLiteral("remote"), PeerManager::Failure::Connection);
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(errors.first().at(0).toString(), QStringLiteral("turn_connection_error"));
+
         controller.leaveCall();
         QCOMPARE(controller.getState(), CallController::Idle);
     }

@@ -119,8 +119,10 @@ class CallMediaTest : public QObject {
         QSignalSpy errors(a.chat(), &ChatController::errorOccurred);
         QVERIFY(!a.chat()->sendMessage("no peers"));
         QCOMPARE(errors.size(), 1);
+        QCOMPARE(errors.last().at(0).toString(), QStringLiteral("Не удалось отправить сообщение."));
         QVERIFY(!a.chat()->sendMessage(QString(501, 'x')));
         QCOMPARE(errors.size(), 2);
+        QCOMPARE(errors.last().at(0).toString(), QStringLiteral("Сообщение не должно превышать 500 символов."));
         a.joinRoom("chat-test-room");
         QTRY_COMPARE_WITH_TIMEOUT(a.getState(), CallController::JoinedRoom, 10000);
         b.joinRoom("chat-test-room");

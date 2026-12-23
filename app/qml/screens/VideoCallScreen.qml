@@ -37,7 +37,8 @@ Rectangle {
         target: Call
         function onErrorOccurred(code, message) {
             callError.message = message
-            callError.canRetry = code === "turn_credentials_error" || code === "turn_connection_error"
+            callError.canRetry = code === "turn_credentials_error"
+                || code === "turn_connection_error" || code === "peer_error"
             callError.open()
         }
     }
@@ -50,7 +51,17 @@ Rectangle {
         width: Math.min(360, videoCallScreen.width - 32)
         modal: true
         title: qsTr("Ошибка звонка")
-        standardButtons: canRetry ? Dialog.Retry | Dialog.Cancel : Dialog.Ok
+        footer: DialogButtonBox {
+            Button {
+                text: callError.canRetry ? qsTr("Повторить") : qsTr("ОК")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            Button {
+                text: qsTr("Отмена")
+                visible: callError.canRetry
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
         onAccepted: {
             if (canRetry)
                 Call.joinRoom(Call.roomId)

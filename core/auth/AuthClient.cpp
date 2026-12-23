@@ -1,5 +1,6 @@
 #include "auth/AuthClient.h"
 
+#include <QDebug>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -130,15 +131,17 @@ void AuthClient::registerUser(const QString &email, const QString &password) {
             startLogin(email, password, true);
             return;
         }
+        qWarning() << "Registration failed:" << status << reply->error() << reply->errorString();
         setState(SignedOut);
 
         if (status == 409 || status == 400) {
             emit errorOccurred("registration_error",
-                               status == 409 ? "Аккаунт уже существует." : "Проверьте почту и пароль.");
+                               status == 409 ? tr("Аккаунт уже существует.")
+                                             : tr("Проверьте правильность почты и пароля."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
+            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
-            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
+            emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }
     });
 };
@@ -168,8 +171,9 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
             const QString newToken = object.value("token").toString();
             const auto user = object.value("user").toObject();
             if (!document.isObject() || newToken.isEmpty() || user.isEmpty()) {
+                qWarning() << "Invalid login response: missing token or user object";
                 setState(SignedOut);
-                emit errorOccurred("server_error", "Неизвестный ответ сервера.");
+                emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
                 return;
             }
             token = newToken;
@@ -181,16 +185,17 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
             setState(Authenticated);
             return;
         }
+        qWarning() << "Login failed:" << status << reply->error() << reply->errorString();
         setState(SignedOut);
 
         if (status == 401) {
             emit errorOccurred("auth_error", afterRegistration
-                                                 ? "Аккаунт создан, но произошла ошибка входа. Попробуйте еще раз."
-                                                 : "Неправильная почта или пароль.");
+                                                 ? tr("Аккаунт создан. Попробуйте войти снова.")
+                                                 : tr("Неверная почта или пароль."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
+            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
-            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
+            emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }
     });
 };
@@ -221,8 +226,9 @@ void AuthClient::restoreSession() {
 
         if (success) {
             if (!document.isObject()) {
+                qWarning() << "Invalid session restore response: expected user object";
                 setState(SignedOut);
-                emit errorOccurred("server_error", "Неизвестный ответ сервера.");
+                emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
                 return;
             }
             const auto user = document.object();
@@ -233,16 +239,17 @@ void AuthClient::restoreSession() {
             setState(Authenticated);
             return;
         }
+        qWarning() << "Session restore failed:" << status << reply->error() << reply->errorString();
         setState(SignedOut);
 
         if (status == 401) {
             settings->remove(tokenKey);
             settings->sync();
-            emit errorOccurred("auth_error", "Срок сессии истек");
+            emit errorOccurred("auth_error", tr("Срок действия сессии истёк. Войдите снова."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", "Ошибка подключения к интернету.");
+            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
-            emit errorOccurred("server_error", "Ошибка подключения к серверу.");
+            emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }
     });
 };

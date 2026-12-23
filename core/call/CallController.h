@@ -7,6 +7,7 @@
 #include "net/SignalClient.h"
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QUrl>
 #include <qobject.h>
@@ -78,7 +79,7 @@ class CallController : public QObject {
     void handleLocalDescriptionReady(const QString &peerId, const QString &type, const QString &sdp);
     void handleLocalIceCandidateReady(const QString &peerId, const QString &candidate, const QString &sdpMid);
     void handlePeerStateChanged(const QString &peerId, const QString &state);
-    void handlePeerError(const QString &peerId, const QString &message);
+    void handlePeerConnectionFailed(const QString &peerId, PeerManager::Failure failure);
 
   private:
     QString id;
@@ -98,6 +99,7 @@ class CallController : public QObject {
     QPointer<QNetworkReply> turnReply;
     QPointer<AuthClient> authClient;
     QHash<QString, QString> peerStates;
+    QSet<QString> reportedPeerErrors;
     bool intentionalLeave = false;
     bool roomJoined = false;
 
@@ -116,6 +118,7 @@ class CallController : public QObject {
     void sendMediaState(const QString &media, bool enabled);
     void clearPeerConnections();
     void updatePeerConnectionState();
+    void reportPeerError(const QString &peerId, const QString &code, const QString &message);
     bool configureTurn(const QJsonObject &credentials);
     // статус
     void setState(ConnState state);
