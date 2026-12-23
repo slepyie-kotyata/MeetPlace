@@ -35,7 +35,9 @@ class AudioManager : public QObject {
     float inputLevel() const;
     float inputVolume() const;
     void setInputVolume(float volume);
-    float inputThreshold() const { return m_inputThreshold; }
+    float inputThreshold() const {
+        return m_inputThreshold;
+    }
     void setInputThreshold(float threshold);
     QAudioDevice outputDevice() const;
     float outputVolume() const;

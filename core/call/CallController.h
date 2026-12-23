@@ -48,11 +48,17 @@ class CallController : public QObject {
                    const QUrl &roomUrl = QUrl(QStringLiteral("https://meetplace.enjine.ru/room")));
     ConnState getState() const;
     bool isMicEnabled() const;
-    bool isSpeaking() const { return speaking; }
+    bool isSpeaking() const {
+        return speaking;
+    }
     void setSpeaking(bool active);
-    void setPeerSpeaking(const QString &peerId, bool active) { peerModel->setPeerSpeaking(peerId, active); }
+    void setPeerSpeaking(const QString &peerId, bool active) {
+        peerModel->setPeerSpeaking(peerId, active);
+    }
     bool isCameraEnabled() const;
-    bool isRoomJoined() const { return roomJoined; }
+    bool isRoomJoined() const {
+        return roomJoined;
+    }
     QString roomId() const {
         return currentRoomId;
     }

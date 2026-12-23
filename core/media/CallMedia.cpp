@@ -397,9 +397,8 @@ CallMedia::CallMedia(CallController &controller, AudioManager &audio, LocalCamer
     connect(&controller, &CallController::micEnabledChanged, this, [&state](bool enabled) {
         state.capture.setAudioManager(enabled && state.inRoom ? &state.audio : nullptr);
     });
-    connect(&audio, &AudioManager::inputThresholdChanged, this, [&state] {
-        state.capture.setThreshold(state.audio.inputThreshold());
-    });
+    connect(&audio, &AudioManager::inputThresholdChanged, this,
+            [&state] { state.capture.setThreshold(state.audio.inputThreshold()); });
     connect(&state.capture, &AudioCaptureEncoder::speakingChanged, &controller, &CallController::setSpeaking);
     connect(&camera, &LocalCameraManager::cameraStateChanged, &controller, &CallController::cameraToggleConfirmed);
 
