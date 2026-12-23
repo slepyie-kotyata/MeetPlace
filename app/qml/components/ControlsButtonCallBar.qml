@@ -19,13 +19,13 @@ T.Button {
         isDarkMode ? Tokens.Dark_mode : Tokens.Light_mode
 
     readonly property int currentStatus:
-            !controlsButtonCallBar.enabled
-                ? ControlsButtonCallBar.Status.Status_Disabled
-            : controlsButtonCallBar.pressed
-                ? ControlsButtonCallBar.Status.Status_Pressed
-            : controlsButtonCallBar.hovered
-                ? ControlsButtonCallBar.Status.Status_Hovered
-            : ControlsButtonCallBar.Status.Status_Default
+        !controlsButtonCallBar.enabled
+            ? ControlsButtonCallBar.Status.Status_Disabled
+        : controlsButtonCallBar.pressed
+            ? ControlsButtonCallBar.Status.Status_Pressed
+        : controlsButtonCallBar.hovered
+            ? ControlsButtonCallBar.Status.Status_Hovered
+        : ControlsButtonCallBar.Status.Status_Default
 
     width: 40
     height: 40
@@ -33,11 +33,10 @@ T.Button {
     background: Rectangle {
         id: controlBackground
 
-        radius: width / 2
+        radius: Math.min(width, height) / 2
         border.width: 1
         border.color: controlsButtonCallBar.currentTokens.colors.borderColor
         color: controlsButtonCallBar.currentTokens.colors.backgroundColor
-
     }
 
     contentItem: Item {
@@ -49,46 +48,47 @@ T.Button {
 
             anchors.centerIn: parent
 
+            opacity: controlsButtonCallBar.enabled ? 1.0 : 0.45
             sourceComponent: controlsButtonCallBar.iconComponent
         }
     }
 
     states: [
-            State {
-                name: "Status=Default"
-                when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Default
+        State {
+            name: "Status=Default"
+            when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Default
 
-                PropertyChanges {
-                    controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.borderColor
-                    controlBackground.color: controlsButtonCallBar.currentTokens.colors.backgroundColor
-                }
-            },
-            State {
-                name: "Status=Hovered"
-                when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Hovered
-
-                PropertyChanges {
-                    controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.primaryColor
-                    controlBackground.color: controlsButtonCallBar.currentTokens.colors.backgroundColor
-                }
-            },
-            State {
-                name: "Status=Pressed"
-                when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Pressed
-
-                PropertyChanges {
-                    controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.primaryColor
-                    controlBackground.color: controlsButtonCallBar.currentTokens.colors.borderColor
-                }
-            },
-            State {
-                name: "Status=Disabled"
-                when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Disabled
-
-                PropertyChanges {
-                    controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.borderColor
-                    controlBackground.color: controlsButtonCallBar.currentTokens.colors.borderColor
-                }
+            PropertyChanges {
+                controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.borderColor
+                controlBackground.color: controlsButtonCallBar.currentTokens.colors.backgroundColor
             }
-        ]
+        },
+        State {
+            name: "Status=Hovered"
+            when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Hovered
+
+            PropertyChanges {
+                controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.primaryColor
+                controlBackground.color: controlsButtonCallBar.currentTokens.colors.backgroundColor
+            }
+        },
+        State {
+            name: "Status=Pressed"
+            when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Pressed
+
+            PropertyChanges {
+                controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.primaryColor
+                controlBackground.color: controlsButtonCallBar.currentTokens.colors.borderColor
+            }
+        },
+        State {
+            name: "Status=Disabled"
+            when: controlsButtonCallBar.currentStatus === ControlsButtonCallBar.Status.Status_Disabled
+
+            PropertyChanges {
+                controlBackground.border.color: controlsButtonCallBar.currentTokens.colors.borderColor
+                controlBackground.color: controlsButtonCallBar.currentTokens.colors.borderColor
+            }
+        }
+    ]
 }

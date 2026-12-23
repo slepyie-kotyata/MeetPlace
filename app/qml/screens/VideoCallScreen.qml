@@ -636,6 +636,7 @@ Rectangle {
 
                 ControlsButtonCallBar {
                     id: monitorButton
+                    enabled: false
                     isDarkMode: videoCallScreen.isDarkMode
 
                     iconComponent: Component {

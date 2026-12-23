@@ -148,22 +148,25 @@ Rectangle {
         }
     }
     Join_window {
-        id: joinDialog
+            id: joinDialog
 
-        anchors.centerIn: parent
+            anchors.centerIn: parent
+            isDarkMode: homeAppWindow.isDarkMode
 
-        isDarkMode: homeAppWindow.isDarkMode
+            onJoinRequested: function(room) {
+                const trimmed = (room || "").trim()
+                if (trimmed.length === 0)
+                    return
 
-        onJoinRequested: function(room) {
-            homeAppWindow.isMeetingOpen = true
-            Call.joinRoom(room)
-            joinDialog.visible = false
+                homeAppWindow.isMeetingOpen = true
+                Call.joinRoom(trimmed)
+                joinDialog.visible = false
+            }
+
+            onCloseRequested: {
+                joinDialog.visible = false
+            }
         }
-
-        onCloseRequested: {
-            joinDialog.visible = false
-        }
-    }
 
     Rectangle {
         id: frame_1
