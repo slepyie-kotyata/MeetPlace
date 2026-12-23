@@ -11,8 +11,7 @@
 #include <cmath>
 #include <variant>
 
-ChatController::ChatController(QObject *parent)
-    : QObject(parent), chatModel(new ChatModel(this)) {}
+ChatController::ChatController(QObject *parent) : QObject(parent), chatModel(new ChatModel(this)) {}
 
 ChatController::~ChatController() {
     clear();
@@ -26,7 +25,8 @@ void ChatController::setUsername(const QString &name) {
     username = name;
 }
 
-void ChatController::preparePeer(const QString &peerId, const std::shared_ptr<rtc::PeerConnection> &connection, bool initiator) {
+void ChatController::preparePeer(const QString &peerId, const std::shared_ptr<rtc::PeerConnection> &connection,
+                                 bool initiator) {
     if (!connection || peerId.isEmpty()) {
         return;
     }
@@ -38,12 +38,15 @@ void ChatController::preparePeer(const QString &peerId, const std::shared_ptr<rt
         } else {
             const std::weak_ptr<rtc::PeerConnection> weakConnection = connection;
             connection->onDataChannel([this, peerId, weakConnection](std::shared_ptr<rtc::DataChannel> channel) {
-                QMetaObject::invokeMethod(this, [this, peerId, weakConnection, channel] {
-                    const auto current = connections.value(peerId).lock();
-                    if (current && current == weakConnection.lock() && channel->label() == "chat") {
-                        registerChannel(peerId, channel);
-                    }
-                }, Qt::QueuedConnection);
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, peerId, weakConnection, channel] {
+                        const auto current = connections.value(peerId).lock();
+                        if (current && current == weakConnection.lock() && channel->label() == "chat") {
+                            registerChannel(peerId, channel);
+                        }
+                    },
+                    Qt::QueuedConnection);
             });
         }
     } catch (const std::exception &error) {
@@ -61,12 +64,15 @@ void ChatController::registerChannel(const QString &peerId, const std::shared_pt
     channel->onMessage([this, peerId, weakChannel](rtc::message_variant data) {
         const auto text = std::get_if<std::string>(&data);
         const QString json = text ? QString::fromUtf8(text->data(), static_cast<qsizetype>(text->size())) : QString();
-        QMetaObject::invokeMethod(this, [this, peerId, weakChannel, json] {
-            const auto current = channels.value(peerId);
-            if (current && current == weakChannel.lock()) {
-                handleIncomingMessage(peerId, json);
-            }
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, peerId, weakChannel, json] {
+                const auto current = channels.value(peerId);
+                if (current && current == weakChannel.lock()) {
+                    handleIncomingMessage(peerId, json);
+                }
+            },
+            Qt::QueuedConnection);
     });
 }
 
@@ -79,8 +85,13 @@ bool ChatController::sendMessage(const QString &text) {
         return false;
     }
 
-    const ChatMessage message{QUuid::createUuid().toString(QUuid::WithoutBraces), text, QDateTime::currentSecsSinceEpoch(), username, true};
-    const QJsonObject object{{"kind", "chat"}, {"id", message.id}, {"text", message.text}, {"ts", message.ts}, {"username", message.username}};
+    const ChatMessage message{QUuid::createUuid().toString(QUuid::WithoutBraces), text,
+                              QDateTime::currentSecsSinceEpoch(), username, true};
+    const QJsonObject object{{"kind", "chat"},
+                             {"id", message.id},
+                             {"text", message.text},
+                             {"ts", message.ts},
+                             {"username", message.username}};
     const auto json = QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
     bool sent = false;
     for (const auto &channel : channels) {
@@ -116,9 +127,8 @@ void ChatController::handleIncomingMessage(const QString &peerId, const QString 
     const auto name = object.value("username");
     const double seconds = timestamp.toDouble(-1);
     if (object.value("kind") != QJsonValue("chat") || !id.isString() || QUuid(id.toString()).isNull() ||
-        !text.isString() || text.toString().trimmed().isEmpty() || !timestamp.isDouble() ||
-        !std::isfinite(seconds) || seconds < 0 || seconds > 253402300799.0 || std::floor(seconds) != seconds ||
-        !name.isString()) {
+        !text.isString() || text.toString().trimmed().isEmpty() || !timestamp.isDouble() || !std::isfinite(seconds) ||
+        seconds < 0 || seconds > 253402300799.0 || std::floor(seconds) != seconds || !name.isString()) {
         qWarning() << "Invalid chat message from peer" << peerId;
         return;
     }
@@ -126,7 +136,8 @@ void ChatController::handleIncomingMessage(const QString &peerId, const QString 
         qWarning() << "Incoming chat message exceeds maximum length from peer" << peerId;
         return;
     }
-    chatModel->addMessage({QUuid(id.toString()).toString(QUuid::WithoutBraces), text.toString(), static_cast<qint64>(seconds), name.toString(), false});
+    chatModel->addMessage({QUuid(id.toString()).toString(QUuid::WithoutBraces), text.toString(),
+                           static_cast<qint64>(seconds), name.toString(), false});
 }
 
 void ChatController::removePeer(const QString &peerId) {

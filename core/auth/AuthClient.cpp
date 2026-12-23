@@ -135,11 +135,11 @@ void AuthClient::registerUser(const QString &email, const QString &password) {
         setState(SignedOut);
 
         if (status == 409 || status == 400) {
-            emit errorOccurred("registration_error",
-                               status == 409 ? tr("Аккаунт уже существует.")
-                                             : tr("Проверьте правильность почты и пароля."));
+            emit errorOccurred("registration_error", status == 409 ? tr("Аккаунт уже существует.")
+                                                                   : tr("Проверьте правильность почты и пароля."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
+            emit errorOccurred("network_error",
+                               tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
             emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }
@@ -189,11 +189,11 @@ void AuthClient::startLogin(const QString &email, const QString &password, bool 
         setState(SignedOut);
 
         if (status == 401) {
-            emit errorOccurred("auth_error", afterRegistration
-                                                 ? tr("Аккаунт создан. Попробуйте войти снова.")
-                                                 : tr("Неверная почта или пароль."));
+            emit errorOccurred("auth_error", afterRegistration ? tr("Аккаунт создан. Попробуйте войти снова.")
+                                                               : tr("Неверная почта или пароль."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
+            emit errorOccurred("network_error",
+                               tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
             emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }
@@ -247,7 +247,8 @@ void AuthClient::restoreSession() {
             settings->sync();
             emit errorOccurred("auth_error", tr("Срок действия сессии истёк. Войдите снова."));
         } else if (status == 0) {
-            emit errorOccurred("network_error", tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
+            emit errorOccurred("network_error",
+                               tr("Не удалось подключиться к серверу. Проверьте интернет-соединение."));
         } else {
             emit errorOccurred("server_error", tr("Внутренняя ошибка сервера."));
         }

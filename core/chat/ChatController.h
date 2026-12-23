@@ -13,12 +13,12 @@
 namespace rtc {
 class DataChannel;
 class PeerConnection;
-}
+} // namespace rtc
 
 class ChatController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *messages READ messages CONSTANT)
-public:
+  public:
     ChatController(QObject *parent = nullptr);
     ~ChatController() override;
     QAbstractItemModel *messages() const;
@@ -27,9 +27,10 @@ public:
     void removePeer(const QString &peerId);
     void clear();
     Q_INVOKABLE bool sendMessage(const QString &text);
-signals:
+  signals:
     void errorOccurred(const QString &message, const QString &peerId);
-private:
+
+  private:
     void registerChannel(const QString &peerId, const std::shared_ptr<rtc::DataChannel> &channel);
     void handleIncomingMessage(const QString &peerId, const QString &json);
     ChatModel *chatModel;

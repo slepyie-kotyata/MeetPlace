@@ -63,9 +63,8 @@ CallController::CallController(const QUrl &url, AuthClient *authClient, QObject 
     connect(peerManager, &PeerManager::localDescriptionReady, this, &CallController::handleLocalDescriptionReady);
     connect(peerManager, &PeerManager::localIceCandidateReady, this, &CallController::handleLocalIceCandidateReady);
     connect(peerManager, &PeerManager::peerStateChanged, this, &CallController::handlePeerStateChanged);
-    connect(peerManager, &PeerManager::peerError, this, [](const QString &peerId, const QString &detail) {
-        qWarning() << "Peer error:" << peerId << detail;
-    });
+    connect(peerManager, &PeerManager::peerError, this,
+            [](const QString &peerId, const QString &detail) { qWarning() << "Peer error:" << peerId << detail; });
     connect(peerManager, &PeerManager::peerConnectionFailed, this, &CallController::handlePeerConnectionFailed);
     connect(peerManager, &PeerManager::peerClosing, chatController, &ChatController::removePeer);
 };
@@ -474,7 +473,8 @@ void CallController::joinRoom(const QString &roomId) {
             } else if (status == 0) {
                 emit errorOccurred("turn_credentials_error", tr("Не удалось подключиться к серверу."));
             } else {
-                emit errorOccurred("turn_credentials_error", tr("Не удалось подключиться к встрече. Попробуйте ещё раз."));
+                emit errorOccurred("turn_credentials_error",
+                                   tr("Не удалось подключиться к встрече. Попробуйте ещё раз."));
             }
             return;
         }

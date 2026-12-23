@@ -16,21 +16,16 @@ struct ChatMessage {
 
 class ChatModel : public QAbstractListModel {
     Q_OBJECT
-public:
-    enum ChatRoles {
-        IdRole = Qt::UserRole + 1,
-        TextRole,
-        TimestampRole,
-        UsernameRole,
-        IsOwnRole
-    };
+  public:
+    enum ChatRoles { IdRole = Qt::UserRole + 1, TextRole, TimestampRole, UsernameRole, IsOwnRole };
     ChatModel(QObject *parent = nullptr);
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
     bool addMessage(const ChatMessage &message);
     void clear();
-private:
+
+  private:
     QList<ChatMessage> messages;
     QSet<QString> messageIds;
 };

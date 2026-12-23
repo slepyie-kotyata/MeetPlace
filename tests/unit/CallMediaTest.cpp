@@ -109,8 +109,8 @@ class CallMediaTest : public QObject {
         SignalingFixture fixture({"a", "b", "c", "d"});
         QVERIFY(fixture.listen(QHostAddress::LocalHost));
         const QUrl url(QStringLiteral("ws://127.0.0.1:%1/ws").arg(fixture.serverPort()));
-        AuthClient authA(backend.authConfig("a")), authB(backend.authConfig("b")),
-                   authC(backend.authConfig("c")), authD(backend.authConfig("d"));
+        AuthClient authA(backend.authConfig("a")), authB(backend.authConfig("b")), authC(backend.authConfig("c")),
+            authD(backend.authConfig("d"));
         for (auto *auth : {&authA, &authB, &authC, &authD}) {
             auth->login("test@example.com", "password");
             QTRY_VERIFY(auth->authenticated());
