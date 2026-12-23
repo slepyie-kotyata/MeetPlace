@@ -67,6 +67,7 @@ class CallController : public QObject {
     }
     Q_INVOKABLE void createRoom();
     Q_INVOKABLE void joinRoom(const QString &roomId);
+    Q_INVOKABLE bool copyRoomCode() const;
     PeerManager *getPeerManager() const {
         return peerManager;
     }

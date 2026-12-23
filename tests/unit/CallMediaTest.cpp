@@ -171,7 +171,7 @@ class CallMediaTest : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(c.getState(), CallController::Connected, 15000);
         b.cameraToggleConfirmed(true);
         c.cameraToggleConfirmed(true);
-        QImage blue(160, 120, QImage::Format_RGBA8888), red(160, 120, QImage::Format_RGBA8888);
+        QImage blue(320, 180, QImage::Format_RGBA8888), red(120, 160, QImage::Format_RGBA8888);
         blue.fill(Qt::blue);
         red.fill(Qt::red);
         for (int i = 0; i < 100 && (!outputB.videoFrame().isValid() || !outputC.videoFrame().isValid()); ++i) {
@@ -181,10 +181,16 @@ class CallMediaTest : public QObject {
         }
         QVERIFY(outputB.videoFrame().isValid());
         QVERIFY(outputC.videoFrame().isValid());
-        const QColor bColor = outputB.videoFrame().toImage().pixelColor(80, 60);
-        const QColor cColor = outputC.videoFrame().toImage().pixelColor(80, 60);
-        QVERIFY(bColor.blue() > bColor.red());
-        QVERIFY(cColor.red() > cColor.blue());
+        const auto blueFrame = outputB.videoFrame().toImage();
+        const auto redFrame = outputC.videoFrame().toImage();
+        QCOMPARE(blueFrame.size(), QSize(160, 120));
+        QCOMPARE(redFrame.size(), QSize(160, 120));
+        for (const auto &point : {QPoint(0, 0), QPoint(80, 60), QPoint(159, 119)}) {
+            const QColor bColor = blueFrame.pixelColor(point);
+            const QColor cColor = redFrame.pixelColor(point);
+            QVERIFY(bColor.blue() > 100 && bColor.blue() > bColor.red());
+            QVERIFY(cColor.red() > 100 && cColor.red() > cColor.blue());
+        }
         b.cameraToggleConfirmed(false);
         QTRY_VERIFY(!mediaA.remoteVideoAvailableForPeer("b"));
         QVERIFY(!outputB.videoFrame().isValid());

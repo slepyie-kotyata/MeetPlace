@@ -3,7 +3,9 @@
 #include "call/PeerManager.h"
 #include "models/PeerModel.h"
 #include "net/SignalClient.h"
+#include <QClipboard>
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -432,6 +434,14 @@ void CallController::joinRoom(const QString &roomId) {
         sigClient->connectToServer(url, authClient->sessionToken());
     });
     setState(Connecting);
+}
+
+bool CallController::copyRoomCode() const {
+    if (!roomJoined || currentRoomId.isEmpty())
+        return false;
+
+    QGuiApplication::clipboard()->setText(currentRoomId);
+    return true;
 }
 
 bool CallController::configureTurn(const QJsonObject &credentials) {
